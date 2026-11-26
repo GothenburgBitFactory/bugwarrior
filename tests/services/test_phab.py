@@ -24,7 +24,6 @@ def extra():
 class TestPhabricatorIssue:
     def test_to_taskwarrior(self, service, record, extra):
         service.import_labels_as_tags = True
-        issue = service.get_issue_for_record(record, extra)
 
         expected_output = {
             "phabricatorurl": record["uri"],
@@ -35,7 +34,7 @@ class TestPhabricatorIssue:
             "priority": "M",
             "annotations": [],
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual_output == expected_output
 

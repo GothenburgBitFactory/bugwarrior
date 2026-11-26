@@ -30,8 +30,6 @@ def extra():
 
 class TestPagureIssue:
     def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record, extra)
-
         expected = {
             "annotations": [],
             "priority": "M",
@@ -44,7 +42,7 @@ class TestPagureIssue:
             "pagureid": 1,
             "paguredatecreated": datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC),
         }
-        assert issue.to_taskwarrior().to_task_data() == expected
+        assert service.to_taskwarrior(record, extra).to_task_data() == expected
 
     @responses.activate
     def test_issues(self, service):
@@ -87,9 +85,8 @@ class TestPagureIssue:
         self, caplog, make_service, record, extra
     ):
         service = make_service(import_tags=True, tag_template="pg_{{label}}")
-        issue = service.get_issue_for_record(record, extra)
 
-        assert issue.get_tags() == ["pg_Bug", "pg_Needs_Work"]
+        assert service.get_tags(record) == ["pg_Bug", "pg_Needs_Work"]
         assert (
             "import_tags is deprecated in favor of import_labels_as_tags" in caplog.text
         )

@@ -73,140 +73,8 @@ def get_processed_url(main_config: schema.MainSectionConfig, url: str) -> str:
     return url
 
 
-class Issue(abc.ABC):
-    """Base class for translating from foreign records to taskwarrior tasks.
-
-    The upper case attributes and abstract methods need to be defined by
-    service implementations, while the lower case attributes and concrete
-    methods are provided by the base class.
-    """
-
-    #: Should be a dictionary of value-to-level mappings between the foreign
-    #: system and the string values 'H', 'M' or 'L'.
-    PRIORITY_MAP: dict
-
-    def __init__(
-        self,
-        foreign_record: dict[str, Any],
-        config: schema.ServiceConfig,
-        main_config: schema.MainSectionConfig,
-        extra: dict[str, Any],
-    ) -> None:
-        #: Data retrieved from the external service.
-        self.record = foreign_record
-        #: An object whose attributes are this service's configuration values.
-        self.config = config
-        #: An object whose attributes are the
-        #: :ref:`common_configuration:Main Section` configuration values.
-        self.main_config = main_config
-        #: Data computed by the :class:`Service` class.
-        self.extra = extra
-
-    @abc.abstractmethod
-    def to_taskwarrior(self) -> "Task":
-        """Transform a foreign record into a taskwarrior Task."""
-        raise NotImplementedError()
-
-    @abc.abstractmethod
-    def get_default_description(self) -> str:
-        """Return a default description for this task.
-
-        You should probably use :meth:`build_default_description` to achieve
-        this.
-        """
-        raise NotImplementedError()
-
-    def render_tags_from_labels(self, labels: list[str]) -> list[str]:
-        """Transform labels into suitable taskwarrior tags using the label template."""
-        return [
-            Template(self.config.label_template).render(
-                {**self.record, "label": re.sub(r"[^a-zA-Z0-9]", "_", label)}
-            )
-            for label in labels
-        ]
-
-    def get_tags_from_labels(
-        self,
-        labels: list[str],
-        toggle_option: str = "import_labels_as_tags",
-        template_option: str = "label_template",
-        template_variable: str = "label",
-    ) -> list[str]:
-        """Transform labels into suitable taskwarrior tags, respecting configuration options."""
-        using_deprecated_parameters = (
-            toggle_option != "import_labels_as_tags"
-            or template_option != "label_template"
-            or template_variable != "label"
-        )
-        if using_deprecated_parameters:
-            log.warning(
-                "Deprecation Warning: Issue.get_tags_from_labels's toggle_option, "
-                "template_option, and template_variable parameters are deprecated and "
-                "will be removed in a future API version."
-            )
-
-        if not getattr(self.config, toggle_option):
-            return []
-
-        if not using_deprecated_parameters:
-            return self.render_tags_from_labels(labels)
-
-        # deprecated path, to be removed once we remove the deprecated parameters.
-        context = self.record.copy()
-        label_template = Template(getattr(self.config, template_option))
-        tags = []
-
-        for label in labels:
-            normalized_label = re.sub(r"[^a-zA-Z0-9]", "_", label)
-            context.update({template_variable: normalized_label})
-            tags.append(label_template.render(context))
-
-        return tags
-
-    def get_priority(self) -> schema.Priority:
-        """Return the priority of this issue, falling back to ``default_priority`` configuration."""
-        return self.PRIORITY_MAP.get(
-            self.record.get("priority"), self.config.default_priority
-        )
-
-    def build_default_description(
-        self, title: str = "", url: str = "", number: str | int = "", cls: str = "issue"
-    ) -> str:
-        """Return a default description, respecting configuration options.
-
-        :param `title`: Short description of the task.
-        :param `url`: URL to the task on the service.
-        :param `number`: Number associated with the task on the service.
-        :param `cls`: The abbreviated type of task this is. Preferred options
-            are ('issue', 'pull_request', 'merge_request', 'todo', 'task',
-            'subtask').
-        """
-        cls_markup = {
-            "issue": "Is",
-            "pull_request": "PR",
-            "merge_request": "MR",
-            "todo": "",
-            "task": "",
-            "subtask": "Subtask #",
-        }
-        url_separator = " .. "
-        url = (
-            get_processed_url(self.main_config, url)
-            if self.main_config.inline_links
-            else ""
-        )
-        desc_len = self.main_config.description_length
-        return "(bw){}#{} - {}{}{}".format(
-            cls_markup.get(cls, cls.title()),
-            number,
-            title[:desc_len] if desc_len else title,
-            url_separator if url else "",
-            url,
-        )
-
-
 class Service(abc.ABC):
-    """Base class for fetching issues from the service.
+    """Base class for fetching issues from a service and mapping them to tasks.
 
     The upper case attributes and abstract methods need to be defined by
     service implementations, while the lower case attributes and concrete
@@ -215,8 +83,9 @@ class Service(abc.ABC):
 
     #: Which version of the API does this service implement?
     API_VERSION: float
-    #: Which class should this service instantiate for holding these issues?
-    ISSUE_CLASS: type[Issue]
+    #: Should be a dictionary of value-to-level mappings between the foreign
+    #: system and the string values 'H', 'M' or 'L'.
+    PRIORITY_MAP: dict = {}
     #: Which Task model does this service map its records to?
     TASK_SCHEMA: type["Task"]
     #: Which class defines this service's configuration options?
@@ -257,15 +126,116 @@ class Service(abc.ABC):
             )
         return password
 
-    def get_issue_for_record(
-        self, record: dict[str, Any], extra: dict[str, Any] | None = None
-    ) -> Issue:
-        """Instantiate and return an issue for the given record.
+    @abc.abstractmethod
+    def to_taskwarrior(self, record: dict[str, Any], extra: dict[str, Any]) -> "Task":
+        """Transform a foreign record into a taskwarrior Task.
 
         :param `record`: Foreign record.
         :param `extra`: Computed data which is not directly from the service.
         """
-        return self.ISSUE_CLASS(record, self.config, self.main_config, extra or {})
+        raise NotImplementedError()
+
+    @abc.abstractmethod
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        """Return a default description for the task of this record.
+
+        You should probably use :meth:`build_default_description` to achieve
+        this.
+        """
+        raise NotImplementedError()
+
+    def render_tags_from_labels(
+        self, record: dict[str, Any], labels: list[str]
+    ) -> list[str]:
+        """Transform labels into suitable taskwarrior tags using the label template."""
+        return [
+            Template(self.config.label_template).render(
+                {**record, "label": re.sub(r"[^a-zA-Z0-9]", "_", label)}
+            )
+            for label in labels
+        ]
+
+    def get_tags_from_labels(
+        self,
+        record: dict[str, Any],
+        labels: list[str],
+        toggle_option: str = "import_labels_as_tags",
+        template_option: str = "label_template",
+        template_variable: str = "label",
+    ) -> list[str]:
+        """Transform labels into suitable taskwarrior tags, respecting configuration options."""
+        using_deprecated_parameters = (
+            toggle_option != "import_labels_as_tags"
+            or template_option != "label_template"
+            or template_variable != "label"
+        )
+        if using_deprecated_parameters:
+            log.warning(
+                "Deprecation Warning: Service.get_tags_from_labels's toggle_option, "
+                "template_option, and template_variable parameters are deprecated and "
+                "will be removed in a future API version."
+            )
+
+        if not getattr(self.config, toggle_option):
+            return []
+
+        if not using_deprecated_parameters:
+            return self.render_tags_from_labels(record, labels)
+
+        # deprecated path, to be removed once we remove the deprecated parameters.
+        context = record.copy()
+        label_template = Template(getattr(self.config, template_option))
+        tags = []
+
+        for label in labels:
+            normalized_label = re.sub(r"[^a-zA-Z0-9]", "_", label)
+            context.update({template_variable: normalized_label})
+            tags.append(label_template.render(context))
+
+        return tags
+
+    def get_priority(self, record: dict[str, Any]) -> schema.Priority:
+        """Return the priority of this record, or the default_priority option."""
+        return self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
+
+    def build_default_description(
+        self, title: str = "", url: str = "", number: str | int = "", cls: str = "issue"
+    ) -> str:
+        """Return a default description, respecting configuration options.
+
+        :param `title`: Short description of the task.
+        :param `url`: URL to the task on the service.
+        :param `number`: Number associated with the task on the service.
+        :param `cls`: The abbreviated type of task this is. Preferred options
+            are ('issue', 'pull_request', 'merge_request', 'todo', 'task',
+            'subtask').
+        """
+        cls_markup = {
+            "issue": "Is",
+            "pull_request": "PR",
+            "merge_request": "MR",
+            "todo": "",
+            "task": "",
+            "subtask": "Subtask #",
+        }
+        url_separator = " .. "
+        url = (
+            get_processed_url(self.main_config, url)
+            if self.main_config.inline_links
+            else ""
+        )
+        desc_len = self.main_config.description_length
+        return "(bw){}#{} - {}{}{}".format(
+            cls_markup.get(cls, cls.title()),
+            number,
+            title[:desc_len] if desc_len else title,
+            url_separator if url else "",
+            url,
+        )
 
     def build_annotations(
         self, annotations: Iterable[tuple[str, str]], url: str | None = None
@@ -337,10 +307,10 @@ class Service(abc.ABC):
         :param `record`: Foreign record.
         :param `extra`: Computed data which is not directly from the service.
         """
-        issue = self.get_issue_for_record(record, extra)
-        task = issue.to_taskwarrior()
-        task.description = issue.get_default_description()
-        self._apply_templates(task, issue.extra)
+        extra = extra or {}
+        task = self.to_taskwarrior(record, extra)
+        task.description = self.get_default_description(record, extra)
+        self._apply_templates(task, extra)
         return task
 
     @abc.abstractmethod
@@ -373,4 +343,4 @@ class Client:
 
 
 # NOTE: __all__ determines the stable, public API.
-__all__ = ["Client", "Issue", "Service"]
+__all__ = ["Client", "Service"]

@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from bugwarrior.services.logseq import LogseqClient, LogseqIssue, LogseqService
+from bugwarrior.services.logseq import LogseqClient, LogseqService
 
 SERVICE_CLASS = LogseqService
 
@@ -91,8 +91,6 @@ class TestLogseqIssue:
         return service
 
     def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record, extra)
-
         expected = {
             "annotations": [],
             "due": datetime.datetime(year=2025, month=7, day=31),
@@ -113,7 +111,7 @@ class TestLogseqIssue:
             "logseqpage": "TestPageTitle",
         }
 
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual == expected
 
@@ -122,34 +120,28 @@ class TestLogseqIssue:
         # otherwise be stored as the string "7146.000000" and break the
         # unique key across syncs.
         record["id"] = float(record["id"])
-        issue = service.get_issue_for_record(record, extra)
-
-        actual = issue.to_taskwarrior()
+        actual = service.to_taskwarrior(record, extra)
 
         assert actual.udas.id == "7146"
 
     def test_to_taskwarrior_with_tags(self, make_service, record, extra):
         overrides = {"import_labels_as_tags": "True"}
         service = make_service(**overrides)
-        issue = service.get_issue_for_record(record, extra)
-
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
         assert actual["tags"] == ["Testtagone", "TestTagTwo", "TestTagThree"]
 
     def test_to_taskwarrior_todo(self, service, record, extra):
         record["content"] = "TODO test task in todo state\n"
         record["marker"] = "TODO"
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
         assert actual["status"] == "pending"
 
     def test_to_taskwarrior_waiting(self, service, record, extra):
         record["content"] = "WAITING test task in waiting state\n"
         record["marker"] = "WAITING"
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
         assert actual["status"] == "pending"
-        assert actual["wait"] == LogseqIssue.SOMEDAY
+        assert actual["wait"] == LogseqService.SOMEDAY
 
     def test_to_taskwarrior_dates_with_time(self, service, record, extra):
         record["content"] = (
@@ -158,8 +150,7 @@ class TestLogseqIssue:
             "DEADLINE: <2025-07-31 Thu 12:30>"
         )
 
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
 
         scheduled = datetime.datetime(year=2025, month=7, day=1, hour=12, minute=30)
         deadline = datetime.datetime(year=2025, month=7, day=31, hour=12, minute=30)
@@ -175,8 +166,7 @@ class TestLogseqIssue:
             "DEADLINE: <2025-07-31 Thu .+1d>"
         )
 
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
 
         scheduled = datetime.datetime(year=2025, month=7, day=1, hour=12, minute=30)
         deadline = datetime.datetime(year=2025, month=7, day=31)

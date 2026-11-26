@@ -112,8 +112,6 @@ class TestTodoistIssue:
         return service
 
     def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record, extra)
-
         expected = {
             "annotations": [],
             "due": datetime(year=2025, month=7, day=1),
@@ -136,7 +134,7 @@ class TestTodoistIssue:
             "todoistparentid": None,
         }
 
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual == expected
 
@@ -144,25 +142,23 @@ class TestTodoistIssue:
         # Test lables when `import_labels_as_tags` is enabled
         overrides = {"import_labels_as_tags": "True"}
         service = make_service(**overrides)
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
         assert actual.get("tags") == ["TESTLABEL"]
 
     def test_to_taskwarrior_task_with_low_priority(self, service, record, extra):
         # Test with priority set to lowest (1 in the API, which is P4 on the Todoist UI)
         record["priority"] = 1
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
         assert actual.get("priority") is None
 
     def test_to_taskwarrior_subtask(self, service, record, extra):
         # subtasks have a parent id
         record["parent_id"] = "1212121212121212"
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
         assert actual.get("todoistparentid") == "1212121212121212"
         assert (
-            issue.get_default_description() == "(bw)Subtask ##1111111111111111"
+            service.get_default_description(record, extra)
+            == "(bw)Subtask ##1111111111111111"
             " - TESTTASK .."
             " https://app.todoist.com/app/task/testtask-1111111111111111"
         )

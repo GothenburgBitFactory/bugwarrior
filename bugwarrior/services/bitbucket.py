@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -60,7 +60,11 @@ class BitbucketTask(Task):
     udas: BitbucketUdas
 
 
-class BitbucketIssue(Issue):
+class BitbucketService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = BitbucketTask
+    CONFIG_SCHEMA = BitbucketConfig
+
     PRIORITY_MAP = {
         "trivial": "L",
         "minor": "L",
@@ -68,31 +72,6 @@ class BitbucketIssue(Issue):
         "critical": "H",
         "blocker": "H",
     }
-
-    def to_taskwarrior(self) -> BitbucketTask:
-        return BitbucketTask(
-            project=self.extra["project"],
-            priority=self.get_priority(),
-            annotations=self.extra["annotations"],
-            udas=BitbucketUdas(
-                title=self.record["title"], url=self.extra["url"], id=self.record["id"]
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["title"],
-            url=self.extra["url"],
-            number=self.record["id"],
-            cls="issue",
-        )
-
-
-class BitbucketService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = BitbucketIssue
-    TASK_SCHEMA = BitbucketTask
-    CONFIG_SCHEMA = BitbucketConfig
 
     BASE_API2 = "https://api.bitbucket.org/2.0"
     BASE_URL = "https://bitbucket.org/"
@@ -258,3 +237,22 @@ class BitbucketService(Service):
                     "annotations": self.get_annotations(tag, issue, url),
                 }
                 yield self.get_task_for_record(issue, extras)
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> BitbucketTask:
+        return BitbucketTask(
+            project=extra["project"],
+            priority=self.get_priority(record),
+            annotations=extra["annotations"],
+            udas=BitbucketUdas(
+                title=record["title"], url=extra["url"], id=record["id"]
+            ),
+        )
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=record["title"], url=extra["url"], number=record["id"], cls="issue"
+        )

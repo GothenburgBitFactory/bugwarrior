@@ -7,7 +7,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import CACHE_REGION as cache, Client, Issue, Service
+from bugwarrior.services import CACHE_REGION as cache, Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -41,36 +41,8 @@ class TaigaTask(Task):
     udas: TaigaUdas
 
 
-class TaigaIssue(Issue):
-    def to_taskwarrior(self) -> TaigaTask:
-        return TaigaTask(
-            project=self.extra["project"],
-            annotations=self.extra["annotations"],
-            priority=self.config.default_priority,
-            tags=self.get_tags(),
-            due=self.record.get("due_date"),
-            udas=TaigaUdas(
-                summary=self.record["subject"],
-                url=self.extra["url"],
-                id=self.record["ref"],
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        return [x if isinstance(x, str) else x[0] for x in self.record["tags"]]
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["subject"],
-            url=self.extra["url"],
-            number=self.record["ref"],
-            cls="issue",
-        )
-
-
 class TaigaService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = TaigaIssue
     TASK_SCHEMA = TaigaTask
     CONFIG_SCHEMA = TaigaConfig
 
@@ -153,4 +125,28 @@ class TaigaService(Service):
                 if item["comment"]
             ),
             self.build_url(task, project, task_type_short),
+        )
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> TaigaTask:
+        return TaigaTask(
+            project=extra["project"],
+            annotations=extra["annotations"],
+            priority=self.config.default_priority,
+            tags=self.get_tags(record),
+            due=record.get("due_date"),
+            udas=TaigaUdas(
+                summary=record["subject"], url=extra["url"], id=record["ref"]
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return [x if isinstance(x, str) else x[0] for x in record["tags"]]
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=record["subject"], url=extra["url"], number=record["ref"], cls="issue"
         )

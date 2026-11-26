@@ -33,49 +33,38 @@ class DumbTask(Task):
     udas: DumbUdas
 
 
-class DumbIssue(services.Issue):
-    PRIORITY_MAP: dict = {}
-    #: A subclass sets its own Task class to get its own UDAs.
-    TASK_CLASS: type[Task] = DumbTask
-
-    def to_taskwarrior(self):
-        udas_model = self.TASK_CLASS.get_udas_model()
-        return self.TASK_CLASS(
-            project=self.extra.get("project"),
-            priority=self.config.default_priority,
-            annotations=self.extra.get("annotations", []),
-            tags=self.get_tags_from_labels(self.record.get("labels", [])),
-            udas=udas_model.model_validate(
-                {
-                    "url": self.record.get("url", ""),
-                    "type": self.extra.get("type", "issue"),
-                }
-            ),
-        )
-
-    def get_default_description(self):
-        return self.build_default_description(
-            title=self.record.get("title", ""),
-            url=self.record.get("url", ""),
-            number=self.record.get("number", ""),
-        )
-
-
 class DumbService(services.Service):
     API_VERSION = services.LATEST_API_VERSION
-    ISSUE_CLASS = DumbIssue
     TASK_SCHEMA = DumbTask
     CONFIG_SCHEMA = DumbConfig
 
     def issues(self):
         raise NotImplementedError
 
+    def to_taskwarrior(self, record, extra):
+        udas_model = self.TASK_SCHEMA.get_udas_model()
+        return self.TASK_SCHEMA(
+            project=extra.get("project"),
+            priority=self.config.default_priority,
+            annotations=extra.get("annotations", []),
+            tags=self.get_tags_from_labels(record, record.get("labels", [])),
+            udas=udas_model.model_validate(
+                {"url": record.get("url", ""), "type": extra.get("type", "issue")}
+            ),
+        )
 
-def make_issue(general_overrides=None, config_overrides=None):
-    service = get_mock_service(
+    def get_default_description(self, record, extra):
+        return self.build_default_description(
+            title=record.get("title", ""),
+            url=record.get("url", ""),
+            number=record.get("number", ""),
+        )
+
+
+def make_service(general_overrides=None, config_overrides=None):
+    return get_mock_service(
         DumbService, config_overrides, general_overrides=general_overrides
     )
-    return service.get_issue_for_record({})
 
 
 #: Modules that import get_service by name and must be patched together so the

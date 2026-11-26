@@ -1,13 +1,14 @@
 from collections.abc import Iterator
 import logging
 import typing
+from typing import Any
 
 import phabricator
 import pydantic
 from pydantic import Field
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -52,7 +53,11 @@ class PhabricatorTask(Task):
     udas: PhabricatorUdas
 
 
-class PhabricatorIssue(Issue):
+class PhabricatorService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = PhabricatorTask
+    CONFIG_SCHEMA = PhabricatorConfig
+
     PRIORITY_MAP: dict[str, config.Priority | None] = {
         "Needs Triage": None,
         "Unbreak Now!": "H",
@@ -61,41 +66,6 @@ class PhabricatorIssue(Issue):
         "Low": "L",
         "Wishlist": "L",
     }
-
-    def to_taskwarrior(self) -> PhabricatorTask:
-        return PhabricatorTask(
-            project=self.extra["project"],
-            priority=self.priority,
-            annotations=self.extra.get("annotations", []),
-            udas=PhabricatorUdas(
-                title=self.record["title"],
-                url=self.record["uri"],
-                type=self.extra["type"],
-                id=self.record["uri"].split("/")[-1],
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["title"],
-            url=self.record["uri"],
-            number=self.record["uri"].split("/")[-1],
-            cls=self.extra["type"],
-        )
-
-    @property
-    def priority(self) -> config.Priority:
-        return (
-            self.PRIORITY_MAP.get(self.record.get("priority", ""))
-            or self.config.default_priority
-        )
-
-
-class PhabricatorService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = PhabricatorIssue
-    TASK_SCHEMA = PhabricatorTask
-    CONFIG_SCHEMA = PhabricatorConfig
 
     def __init__(
         self, config: PhabricatorConfig, main_config: config.MainSectionConfig
@@ -261,3 +231,34 @@ class PhabricatorService(Service):
     def issues(self) -> Iterator[Task]:
         yield from self.tasks()
         yield from self.revisions()
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> PhabricatorTask:
+        return PhabricatorTask(
+            project=extra["project"],
+            priority=self.priority(record),
+            annotations=extra.get("annotations", []),
+            udas=PhabricatorUdas(
+                title=record["title"],
+                url=record["uri"],
+                type=extra["type"],
+                id=record["uri"].split("/")[-1],
+            ),
+        )
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=record["title"],
+            url=record["uri"],
+            number=record["uri"].split("/")[-1],
+            cls=extra["type"],
+        )
+
+    def priority(self, record: dict[str, Any]) -> config.Priority:
+        return (
+            self.PRIORITY_MAP.get(record.get("priority", ""))
+            or self.config.default_priority
+        )

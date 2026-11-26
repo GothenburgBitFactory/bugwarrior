@@ -60,7 +60,7 @@ Fire up your favorite editor and import the base classes and whatever library yo
   import requests
 
   from bugwarrior import config
-  from bugwarrior.services import Service, Issue, Client
+  from bugwarrior.services import Service, Client
   from bugwarrior.task import Numeric, String, Task, Udas
 
   log = logging.getLogger(__name__)
@@ -154,57 +154,15 @@ Use ``String``, ``Numeric``, ``Date`` and ``Duration`` for UDA fields. These typ
 
 The ``UNIQUE_KEY`` attribute must be assigned a tuple of field names which are sufficient to identify a task. Bugwarrior rejects a null value for these fields because they identify remote tasks. Keep these fields immutable because bugwarrior uses them to update tasks.
 
-7. Issue
---------
-
-We will now implement an ``Issue`` class, which maps a record fetched from the service onto a task. This provides a consistent API across services, which enables bugwarrior to synchronize arbitrary tasks without knowing anything about the service they come from.
-
-.. code:: python
-
-  class GitBugIssue(Issue):
-      def to_taskwarrior(self):
-          return GitBugTask(
-              project=self.extra['project'],
-              priority=self.config.default_priority,
-              annotations=self.record.get('annotations', []),
-              tags=self.get_tags(),
-              entry=self.record.get('createdAt'),
-              udas=GitBugUdas(
-                  author=self.record['author']['name'],
-                  id=self.record['id'],
-                  state=self.record['state'],
-                  title=self.record['title'],
-              ),
-          )
-
-      def get_tags(self):
-          return self.get_tags_from_labels(
-              [label['name'] for label in self.record['labels']])
-
-      def get_default_description(self):
-          return self.build_default_description(title=self.record['title'], cls='bug')
-
-There are two abstract methods which must be implemented: ``to_taskwarrior`` and ``get_default_description``.
-
-The first must return an instance of your ``Task`` subclass, populated from the record. Date fields accept the service's raw date strings, which are parsed and given a timezone for you. This content will largely be found in the ``record`` and ``extra`` attributes, which we will get to later.
-
-The ``get_default_description`` method must return a string representation of the task using the ``build_default_description`` method, which takes the following keyword arguments, all optional:
-
-- title
-- url
-- number
-- cls (a categorization of the type of task, defaulting to "issue")
-
-8. Service
+7. Service
 ----------
 
-Now for the main service class which bugwarrior will invoke to fetch issues.
+Now for the main service class, which bugwarrior invokes to fetch issues and map each one to a task.
 
 .. code:: python
 
   class GitBugService(Service):
       API_VERSION = 2.0
-      ISSUE_CLASS = GitBugIssue
       TASK_SCHEMA = GitBugTask
       CONFIG_SCHEMA = GitBugConfig
 
@@ -228,13 +186,44 @@ Now for the main service class which bugwarrior will invoke to fetch issues.
                   ) for comment in comments['nodes'])
                   issue['annotations'] = self.build_annotations(annotations)
 
-              yield self.get_task_for_record(issue)
+              yield self.get_task_for_record(issue, {'project': 'gitbug'})
 
-Here we see four required class attributes and one required method.
+      def to_taskwarrior(self, record, extra):
+          return GitBugTask(
+              project=extra['project'],
+              priority=self.config.default_priority,
+              annotations=record.get('annotations', []),
+              tags=self.get_tags(record),
+              entry=record.get('createdAt'),
+              udas=GitBugUdas(
+                  author=record['author']['name'],
+                  id=record['id'],
+                  state=record['state'],
+                  title=record['title'],
+              ),
+          )
 
-The ``API_VERSION`` is set to the latest, while ``ISSUE_CLASS``, ``TASK_SCHEMA`` and ``CONFIG_SCHEMA`` point to our previously defined classes.
+      def get_tags(self, record):
+          return self.get_tags_from_labels(
+              record, [label['name'] for label in record['labels']])
 
-The ``issues`` method is a generator which passes each record fetched from the service to ``get_task_for_record``, which maps it to a task and applies the user's templates.
+      def get_default_description(self, record, extra):
+          return self.build_default_description(title=record['title'], cls='bug')
+
+Here we see three required class attributes and three required methods.
+
+The ``API_VERSION`` is set to the latest, while ``TASK_SCHEMA`` and ``CONFIG_SCHEMA`` point to our previously defined classes.
+
+The ``issues`` method is a generator which passes each record fetched from the service to ``get_task_for_record``, which maps it to a task and applies the user's templates. The second argument holds data that the service computed and that is not part of the record.
+
+The ``to_taskwarrior`` method must return an instance of your ``Task`` subclass, populated from the record. Date fields accept the service's raw date strings, which are parsed and given a timezone for you. This mapping provides a consistent API across services, which enables bugwarrior to synchronize arbitrary tasks without knowing anything about the service they come from.
+
+The ``get_default_description`` method must return a string representation of the task using the ``build_default_description`` method, which takes the following keyword arguments, all optional:
+
+- title
+- url
+- number
+- cls (a categorization of the type of task, defaulting to "issue")
 
 .. note::
 
@@ -245,10 +234,10 @@ The ``issues`` method is a generator which passes each record fetched from the s
    When relevant and reasonably feasible, all services should implement the :ref:`common_configuration_options`:
 
    - ``only_if_assigned`` and ``also_unassigned``: These options are usually implemented either in the service by filtering retrieved tasks or (ideally) in the client by increasing the specificity of the api query.
-   - ``default_priority``: This is generally implemented by adding a ``PRIORITY_MAP`` class attribute to the ``Issue`` class and using the ``get_priority`` method in ``to_taskwarrior``. When the service does not provide a relevant "priority" value, this configuration value can be assigned directly.
+   - ``default_priority``: This is generally implemented by adding a ``PRIORITY_MAP`` class attribute to the service and using the ``get_priority`` method in ``to_taskwarrior``. When the service does not provide a relevant "priority" value, this configuration value can be assigned directly.
    - ``add_tags``: You need not worry about this one, it is implemented automatically.
 
-9. Service Registration
+8. Service Registration
 -----------------------
 
 If you're developing your service in a separate package, it's time to create a ``pyproject.toml`` if you have not done so already, and register the name of your service with the path to your ``Service`` class.
@@ -260,8 +249,8 @@ If you're developing your service in a separate package, it's time to create a `
 
 If you're developing in the bugwarrior repo, you can simply add your entry to the existing ``[project.entry-points."bugwarrior.service"]`` table.
 
-10. Tests
----------
+9. Tests
+--------
 
 .. note::
 
@@ -301,7 +290,7 @@ Create a test file. Declare ``SERVICE_CLASS`` and ``SERVICE_CONFIG`` at module l
       }
 
 
-  class TestGitBugIssue:
+  class TestGitBugService:
       @pytest.fixture
       def service(self, make_service):
           service = make_service()
@@ -309,11 +298,9 @@ Create a test file. Declare ``SERVICE_CLASS`` and ``SERVICE_CONFIG`` at module l
           return service
 
       def test_to_taskwarrior(self, service, record):
-          issue = service.get_issue_for_record(record, {})
-
           expected = { ... }
 
-          actual = issue.to_taskwarrior().to_task_data()
+          actual = service.to_taskwarrior(record, {'project': 'gitbug'}).to_task_data()
 
           assert actual == expected
 
@@ -326,7 +313,7 @@ Create a test file. Declare ``SERVICE_CLASS`` and ``SERVICE_CONFIG`` at module l
 
           assert task.to_task_data() == expected
 
-11. Documentation
+10. Documentation
 -----------------
 
 Create a documentation file and include the relevant sections.
@@ -374,7 +361,7 @@ Copy and complete the following template:
 
    .. udas:: bugwarrior.services.SERVICE_MODULE.UDAS_CLASS
 
-12. README
+11. README
 ----------
 
 Update the list of services in ``README.rst`` with a link to the homepage of your service.

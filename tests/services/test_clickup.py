@@ -176,8 +176,6 @@ class TestClickupService:
 
 class TestClickupIssue:
     def test_to_taskwarrior(self, service, record):
-        issue = service.get_issue_for_record(record)
-
         expected_output = {
             "project": None,
             "priority": "M",
@@ -197,7 +195,7 @@ class TestClickupIssue:
             "clickupspace": record["space"]["id"],
             "clickupname": record["name"],
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record, {}).to_task_data()
 
         assert actual_output == expected_output
 
