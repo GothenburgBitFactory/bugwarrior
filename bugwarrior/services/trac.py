@@ -11,7 +11,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -44,7 +44,12 @@ class TracTask(Task):
     udas: TracUdas
 
 
-class TracIssue(Issue):
+class TracService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = TracTask
+    CONFIG_SCHEMA = TracConfig
+    trac: offtrac.TracServer | None
+
     PRIORITY_MAP: dict[str, config.Priority] = {
         "trivial": "L",
         "minor": "L",
@@ -52,45 +57,6 @@ class TracIssue(Issue):
         "critical": "H",
         "blocker": "H",
     }
-
-    def to_taskwarrior(self) -> TracTask:
-        return TracTask(
-            project=self.extra["project"],
-            priority=self.get_priority(),
-            annotations=self.extra["annotations"],
-            udas=TracUdas(
-                summary=self.record["summary"],
-                url=self.record["url"],
-                number=self.record["number"],
-                component=self.record["component"],
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        if "number" in self.record:
-            number = self.record["number"]
-        else:
-            number = self.record["id"]
-
-        return self.build_default_description(
-            title=self.record["summary"],
-            url=self.record["url"],
-            number=number,
-            cls="issue",
-        )
-
-    def get_priority(self) -> config.Priority:
-        return self.PRIORITY_MAP.get(
-            self.record.get("priority", ""), self.config.default_priority
-        )
-
-
-class TracService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = TracIssue
-    TASK_SCHEMA = TracTask
-    CONFIG_SCHEMA = TracConfig
-    trac: offtrac.TracServer | None
 
     def __init__(
         self, config: TracConfig, main_config: config.MainSectionConfig
@@ -177,3 +143,33 @@ class TracService(Service):
         for project, issue in issues:
             extra = {"annotations": self.annotations(issue), "project": project}
             yield self.get_task_for_record(issue, extra)
+
+    def to_taskwarrior(self, record: dict[str, Any], extra: dict[str, Any]) -> TracTask:
+        return TracTask(
+            project=extra["project"],
+            priority=self.get_priority(record),
+            annotations=extra["annotations"],
+            udas=TracUdas(
+                summary=record["summary"],
+                url=record["url"],
+                number=record["number"],
+                component=record["component"],
+            ),
+        )
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        if "number" in record:
+            number = record["number"]
+        else:
+            number = record["id"]
+
+        return self.build_default_description(
+            title=record["summary"], url=record["url"], number=number, cls="issue"
+        )
+
+    def get_priority(self, record: dict[str, Any]) -> config.Priority:
+        return self.PRIORITY_MAP.get(
+            record.get("priority", ""), self.config.default_priority
+        )

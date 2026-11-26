@@ -110,14 +110,11 @@ class TestDeckIssue:
         return make_service(config)
 
     def test_to_taskwarrior(self, service, record):
-        issue = service.get_issue_for_record(
-            record,
-            {
-                "board": {"title": "testboard", "id": 5},
-                "stack": {"title": "teststack", "id": 13},
-                "annotations": ["@Lena - testcomment"],
-            },
-        )
+        extra = {
+            "board": {"title": "testboard", "id": 5},
+            "stack": {"title": "teststack", "id": 13},
+            "annotations": ["@Lena - testcomment"],
+        }
 
         expected = {
             "annotations": ["@Lena - testcomment"],
@@ -137,7 +134,7 @@ class TestDeckIssue:
             "project": "testboard",
             "tags": ["Later"],
         }
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual == expected
 

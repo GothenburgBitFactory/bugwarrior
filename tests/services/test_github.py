@@ -88,8 +88,6 @@ class TestGithubIssue:
 
     def test_to_taskwarrior(self, make_service, record, extra):
         service = make_service(import_labels_as_tags=True)
-        issue = service.get_issue_for_record(record, extra)
-
         expected_output = {
             "project": extra["project"],
             "priority": service.config.default_priority,
@@ -112,7 +110,7 @@ class TestGithubIssue:
             "githubnamespace": "arbitrary_username",
             "githubstate": "closed",
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual_output == expected_output
 

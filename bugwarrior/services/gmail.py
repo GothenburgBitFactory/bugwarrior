@@ -18,7 +18,7 @@ import googleapiclient.discovery
 from pydantic import Field
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -57,7 +57,15 @@ class GmailTask(Task):
     udas: GmailUdas
 
 
-class GmailIssue(Issue):
+class GmailService(Service):
+    APPLICATION_NAME = "Bugwarrior Gmail Service"
+    SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+
+    API_VERSION = 2.0
+    TASK_SCHEMA = GmailTask
+    CONFIG_SCHEMA = GmailConfig
+    AUTHENTICATION_LOCK = multiprocessing.Lock()
+
     EXCLUDE_LABELS = [
         "IMPORTANT",
         "CATEGORY_PERSONAL",
@@ -66,55 +74,6 @@ class GmailIssue(Issue):
         "CATEGORY_FORUMS",
         "SENT",
     ]
-
-    def to_taskwarrior(self) -> GmailTask:
-        return GmailTask(
-            annotations=self.get_annotations(),
-            entry=self.get_entry(),
-            tags=[
-                label
-                for label in self.extra["labels"]
-                if label not in self.EXCLUDE_LABELS
-            ],
-            priority=self.config.default_priority,
-            udas=GmailUdas(
-                threadid=self.record["id"],
-                subject=self.extra["subject"],
-                url=self.extra["url"],
-                lastsender=self.extra["last_sender_name"],
-                lastsenderaddr=self.extra["last_sender_address"],
-                lastmessageid=self.extra["last_message_id"],
-                snippet=self.extra["snippet"],
-                labels=" ".join(sorted(self.extra["labels"])),
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.extra["subject"],
-            url=self.extra["url"],
-            number=self.record["id"],
-            cls="issue",
-        )
-
-    def get_annotations(self) -> list[str]:
-        return self.extra.get("annotations", [])
-
-    def get_entry(self) -> datetime:
-        # internal_date is in milliseconds, convert to seconds and create UTC datetime
-        timestamp_seconds = int(self.extra["internal_date"]) / 1000
-        return datetime.fromtimestamp(timestamp_seconds, tz=UTC)
-
-
-class GmailService(Service):
-    APPLICATION_NAME = "Bugwarrior Gmail Service"
-    SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
-
-    API_VERSION = 2.0
-    ISSUE_CLASS = GmailIssue
-    TASK_SCHEMA = GmailTask
-    CONFIG_SCHEMA = GmailConfig
-    AUTHENTICATION_LOCK = multiprocessing.Lock()
 
     def __init__(
         self, config: GmailConfig, main_config: config.MainSectionConfig
@@ -220,6 +179,43 @@ class GmailService(Service):
             extra = thread_extras(thread, labels)
             extra["annotations"] = self.annotations(extra)
             yield self.get_task_for_record(thread, extra)
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> GmailTask:
+        return GmailTask(
+            annotations=self.get_annotations(extra),
+            entry=self.get_entry(extra),
+            tags=[
+                label for label in extra["labels"] if label not in self.EXCLUDE_LABELS
+            ],
+            priority=self.config.default_priority,
+            udas=GmailUdas(
+                threadid=record["id"],
+                subject=extra["subject"],
+                url=extra["url"],
+                lastsender=extra["last_sender_name"],
+                lastsenderaddr=extra["last_sender_address"],
+                lastmessageid=extra["last_message_id"],
+                snippet=extra["snippet"],
+                labels=" ".join(sorted(extra["labels"])),
+            ),
+        )
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=extra["subject"], url=extra["url"], number=record["id"], cls="issue"
+        )
+
+    def get_annotations(self, extra: dict[str, Any]) -> list[str]:
+        return extra.get("annotations", [])
+
+    def get_entry(self, extra: dict[str, Any]) -> datetime:
+        # internal_date is in milliseconds, convert to seconds and create UTC datetime
+        timestamp_seconds = int(extra["internal_date"]) / 1000
+        return datetime.fromtimestamp(timestamp_seconds, tz=UTC)
 
 
 def thread_extras(thread: dict[str, Any], labels: dict[str, str]) -> dict[str, Any]:

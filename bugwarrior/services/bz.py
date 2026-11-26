@@ -13,7 +13,7 @@ from pydantic import BeforeValidator, Field
 
 from bugwarrior import config
 from bugwarrior.config.schema import StrippedTrailingSlashUrl
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -80,7 +80,11 @@ class BugzillaTask(Task):
     udas: BugzillaUdas
 
 
-class BugzillaIssue(Issue):
+class BugzillaService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = BugzillaTask
+    CONFIG_SCHEMA = BugzillaConfig
+
     PRIORITY_MAP = {
         "unspecified": "M",
         "low": "L",
@@ -88,38 +92,6 @@ class BugzillaIssue(Issue):
         "high": "H",
         "urgent": "H",
     }
-
-    def to_taskwarrior(self) -> BugzillaTask:
-        return BugzillaTask(
-            project=self.record["component"],
-            priority=self.get_priority(),
-            annotations=self.extra.get("annotations", []),
-            udas=BugzillaUdas(
-                url=self.extra["url"],
-                summary=self.record["summary"],
-                bugid=self.record["id"],
-                status=self.record["status"],
-                product=self.record["product"],
-                component=self.record["component"],
-                needinfo=self.extra.get("needinfo_since"),
-                assignedon=self.extra.get("assigned_on"),
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["summary"],
-            url=self.extra["url"],
-            number=self.record["id"],
-            cls="issue",
-        )
-
-
-class BugzillaService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = BugzillaIssue
-    TASK_SCHEMA = BugzillaTask
-    CONFIG_SCHEMA = BugzillaConfig
 
     COLUMN_LIST = [
         "id",
@@ -293,6 +265,32 @@ class BugzillaService(Service):
             for change in h["changes"]:
                 if change["field_name"] == "status" and change["added"] == "ASSIGNED":
                     return _ensure_datetime(h["when"]).isoformat()
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> BugzillaTask:
+        return BugzillaTask(
+            project=record["component"],
+            priority=self.get_priority(record),
+            annotations=extra.get("annotations", []),
+            udas=BugzillaUdas(
+                url=extra["url"],
+                summary=record["summary"],
+                bugid=record["id"],
+                status=record["status"],
+                product=record["product"],
+                component=record["component"],
+                needinfo=extra.get("needinfo_since"),
+                assignedon=extra.get("assigned_on"),
+            ),
+        )
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=record["summary"], url=extra["url"], number=record["id"], cls="issue"
+        )
 
 
 def _get_bug_attr(bug: Any, attr: str) -> Any:

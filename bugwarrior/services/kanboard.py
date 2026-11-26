@@ -10,7 +10,7 @@ from kanboard import Client
 from pydantic import Field, computed_field
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -52,83 +52,17 @@ class KanboardTask(Task):
     udas: KanboardUdas
 
 
-class KanboardIssue(Issue):
+class KanboardService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = KanboardTask
+    CONFIG_SCHEMA = KanboardConfig
+
     PRIORITY_MAP: dict[str, config.Priority | None] = {
         "0": None,
         "1": "L",
         "2": "M",
         "3": "H",
     }
-
-    def to_taskwarrior(self) -> KanboardTask:
-        return KanboardTask(
-            project=self.get_project(),
-            priority=self.get_priority(),
-            annotations=self.get_annotations(),
-            tags=self.get_tags(),
-            due=self.get_due(),
-            entry=self.get_entry(),
-            udas=KanboardUdas(
-                taskid=self.get_task_id(),
-                tasktitle=self.get_task_title(),
-                taskdescription=self.get_task_description(),
-                projectid=self.get_project_id(),
-                projectname=self.get_project_name(),
-                url=self.get_url(),
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.get_task_title(), url=self.get_url(), number=self.get_task_id()
-        )
-
-    def get_task_id(self) -> int:
-        return int(self.record["id"])
-
-    def get_task_title(self) -> str:
-        return self.record["title"]
-
-    def get_task_description(self) -> str:
-        return self.record["description"]
-
-    def get_project_id(self) -> int:
-        return int(self.record["project_id"])
-
-    def get_project_name(self) -> str:
-        return self.record["project_name"]
-
-    def get_project(self) -> str:
-        value = self.get_project_name()
-        value = re.sub(r"[^a-zA-Z0-9]", "_", value)
-        return value.strip("_")
-
-    def get_url(self) -> str:
-        return self.extra["url"]
-
-    def get_tags(self) -> list[str]:
-        return self.extra.get("tags", [])
-
-    def get_due(self) -> datetime.datetime | None:
-        return self._convert_timestamp_from_field("date_due")
-
-    def get_entry(self) -> datetime.datetime | None:
-        return self._convert_timestamp_from_field("date_creation")
-
-    def get_annotations(self) -> list[str]:
-        return self.extra.get("annotations", [])
-
-    def _convert_timestamp_from_field(self, field: str) -> datetime.datetime | None:
-        timestamp = int(self.record.get(field, 0))
-        if timestamp:
-            return datetime.datetime.fromtimestamp(timestamp, tz=datetime.UTC)
-
-
-class KanboardService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = KanboardIssue
-    TASK_SCHEMA = KanboardTask
-    CONFIG_SCHEMA = KanboardConfig
 
     def __init__(
         self, config: KanboardConfig, main_config: config.MainSectionConfig
@@ -181,3 +115,74 @@ class KanboardService(Service):
             extra["annotations"] = self.annotations(task, extra["url"])
 
             yield self.get_task_for_record(task, extra)
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> KanboardTask:
+        return KanboardTask(
+            project=self.get_project(record),
+            priority=self.get_priority(record),
+            annotations=self.get_annotations(extra),
+            tags=self.get_tags(extra),
+            due=self.get_due(record),
+            entry=self.get_entry(record),
+            udas=KanboardUdas(
+                taskid=self.get_task_id(record),
+                tasktitle=self.get_task_title(record),
+                taskdescription=self.get_task_description(record),
+                projectid=self.get_project_id(record),
+                projectname=self.get_project_name(record),
+                url=self.get_url(extra),
+            ),
+        )
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=self.get_task_title(record),
+            url=self.get_url(extra),
+            number=self.get_task_id(record),
+        )
+
+    def get_task_id(self, record: dict[str, Any]) -> int:
+        return int(record["id"])
+
+    def get_task_title(self, record: dict[str, Any]) -> str:
+        return record["title"]
+
+    def get_task_description(self, record: dict[str, Any]) -> str:
+        return record["description"]
+
+    def get_project_id(self, record: dict[str, Any]) -> int:
+        return int(record["project_id"])
+
+    def get_project_name(self, record: dict[str, Any]) -> str:
+        return record["project_name"]
+
+    def get_project(self, record: dict[str, Any]) -> str:
+        value = self.get_project_name(record)
+        value = re.sub(r"[^a-zA-Z0-9]", "_", value)
+        return value.strip("_")
+
+    def get_url(self, extra: dict[str, Any]) -> str:
+        return extra["url"]
+
+    def get_tags(self, extra: dict[str, Any]) -> list[str]:
+        return extra.get("tags", [])
+
+    def get_due(self, record: dict[str, Any]) -> datetime.datetime | None:
+        return self._convert_timestamp_from_field(record, "date_due")
+
+    def get_entry(self, record: dict[str, Any]) -> datetime.datetime | None:
+        return self._convert_timestamp_from_field(record, "date_creation")
+
+    def get_annotations(self, extra: dict[str, Any]) -> list[str]:
+        return extra.get("annotations", [])
+
+    def _convert_timestamp_from_field(
+        self, record: dict[str, Any], field: str
+    ) -> datetime.datetime | None:
+        timestamp = int(record.get(field, 0))
+        if timestamp:
+            return datetime.datetime.fromtimestamp(timestamp, tz=datetime.UTC)
