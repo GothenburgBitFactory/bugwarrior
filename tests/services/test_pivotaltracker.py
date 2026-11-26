@@ -146,7 +146,7 @@ QUERY = {
     },
 }
 
-# What the service computes before the issue sees it: usernames and blockers
+# What the service computes before to_taskwarrior sees it: usernames and blockers
 # are already joined into strings, and comments into annotation strings.
 EXTRA = {
     "request_user": "starkiller",
@@ -249,8 +249,6 @@ class TestPivotalTrackerIssue:
             yield rsps
 
     def test_to_taskwarrior(self, service):
-        story = service.get_issue_for_record(STORY, EXTRA)
-
         expected_output = {
             "annotations": EXTRA["annotations"],
             "pivotalclosed": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
@@ -270,7 +268,7 @@ class TestPivotalTrackerIssue:
             "project": "death_star",
             "tags": ["look_sir_metal"],
         }
-        actual_output = story.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(STORY, EXTRA).to_task_data()
         assert actual_output == expected_output
 
     def test_issues(self, service):

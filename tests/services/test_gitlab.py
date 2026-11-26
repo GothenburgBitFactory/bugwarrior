@@ -654,7 +654,6 @@ class TestGitlabService:
 
 class TestGitlabIssue:
     def test_to_taskwarrior(self, service, issue, extra):
-        gitlab_issue = service.get_issue_for_record(issue, extra)
 
         expected_output = {
             "project": extra["project"],
@@ -682,14 +681,13 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(issue, extra).to_task_data()
 
         assert actual_output == expected_output
 
     def test_custom_issue_priority(self, issue, extra, make_service):
         overrides = {"default_issue_priority": "L"}
         service = make_service(**overrides)
-        gitlab_issue = service.get_issue_for_record(issue, extra)
         expected_output = {
             "project": extra["project"],
             "priority": "L",
@@ -716,7 +714,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(issue, extra).to_task_data()
 
         assert actual_output == expected_output
 
@@ -724,7 +722,6 @@ class TestGitlabIssue:
         overrides = {"default_todo_priority": "H"}
         service = make_service(**overrides)
         service.import_labels_as_tags = True
-        issue = service.get_issue_for_record(todo, todo_extra)
         expected_output = {
             "project": todo_extra["project"],
             "priority": overrides["default_todo_priority"],
@@ -753,14 +750,13 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": None,  # Currently not parsed for ToDos
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(todo, todo_extra).to_task_data()
 
         assert actual_output == expected_output
 
     def test_custom_mr_priority(self, issue, mr, mr_extra, make_service):
         overrides = {"default_mr_priority": "", "import_labels_as_tags": True}
         service = make_service(**overrides)
-        gitlab_issue = service.get_issue_for_record(mr, mr_extra)
         expected_output = {
             "project": mr_extra["project"],
             # A blank configured priority means *no* priority.
@@ -788,13 +784,12 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(mr, mr_extra).to_task_data()
 
         assert actual_output == expected_output
 
     def test_work_in_progress(self, service, issue, extra):
         issue["work_in_progress"] = False
-        gitlab_issue = service.get_issue_for_record(issue, extra)
 
         expected_output = {
             "project": extra["project"],
@@ -822,7 +817,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(issue, extra).to_task_data()
 
         assert actual_output == expected_output
 

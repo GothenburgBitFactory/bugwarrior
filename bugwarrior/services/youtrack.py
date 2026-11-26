@@ -14,7 +14,7 @@ import requests
 import urllib3
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -103,60 +103,12 @@ class YoutrackTask(Task):
     udas: YoutrackUdas
 
 
-class YoutrackIssue(Issue):
-    PRIORITY_MAP: dict[str, config.Priority] = {}
-
-    def to_taskwarrior(self) -> YoutrackTask:
-        number = self.get_number_in_project()
-        return YoutrackTask(
-            project=self.get_project(),
-            priority=self.get_priority(),
-            tags=self.get_tags(),
-            udas=YoutrackUdas(
-                issue=self.get_issue(),
-                summary=self.get_issue_summary(),
-                url=self.get_issue_url(),
-                project=self.get_project(),
-                # numberInProject is an integer, but this UDA has always been
-                # declared as a string. Changing the type would break user taskrcs.
-                number=None if number is None else str(number),
-            ),
-        )
-
-    def get_issue(self) -> str:
-        return (self.get_project() or "") + "-" + str(self.get_number_in_project())
-
-    def get_issue_summary(self) -> str | None:
-        return self.record.get("summary")
-
-    def get_issue_url(self) -> str:
-        return f"{self.config.base_url}/issue/{self.get_issue()}"
-
-    def get_project(self) -> str | None:
-        return self.record.get("project", {}).get("shortName")
-
-    def get_number_in_project(self) -> int | None:
-        return self.record.get("numberInProject")
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.get_issue_summary() or "",
-            url=self.get_issue_url(),
-            number=self.get_issue(),
-            cls="issue",
-        )
-
-    def get_tags(self) -> list[str]:
-        return self.get_tags_from_labels(
-            [tag["name"] for tag in self.record.get("tags", [])]
-        )
-
-
 class YoutrackService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = YoutrackIssue
     TASK_SCHEMA = YoutrackTask
     CONFIG_SCHEMA = YoutrackConfig
+
+    PRIORITY_MAP: dict[str, config.Priority] = {}
 
     def __init__(
         self, config: YoutrackConfig, main_config: config.MainSectionConfig
@@ -186,3 +138,56 @@ class YoutrackService(Service):
 
         for issue in issues:
             yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> YoutrackTask:
+        number = self.get_number_in_project(record)
+        return YoutrackTask(
+            project=self.get_project(record),
+            priority=self.get_priority(record),
+            tags=self.get_tags(record),
+            udas=YoutrackUdas(
+                issue=self.get_issue(record),
+                summary=self.get_issue_summary(record),
+                url=self.get_issue_url(record),
+                project=self.get_project(record),
+                # numberInProject is an integer, but this UDA has always been
+                # declared as a string. Changing the type would break user taskrcs.
+                number=None if number is None else str(number),
+            ),
+        )
+
+    def get_issue(self, record: dict[str, Any]) -> str:
+        return (
+            (self.get_project(record) or "")
+            + "-"
+            + str(self.get_number_in_project(record))
+        )
+
+    def get_issue_summary(self, record: dict[str, Any]) -> str | None:
+        return record.get("summary")
+
+    def get_issue_url(self, record: dict[str, Any]) -> str:
+        return f"{self.config.base_url}/issue/{self.get_issue(record)}"
+
+    def get_project(self, record: dict[str, Any]) -> str | None:
+        return record.get("project", {}).get("shortName")
+
+    def get_number_in_project(self, record: dict[str, Any]) -> int | None:
+        return record.get("numberInProject")
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=self.get_issue_summary(record) or "",
+            url=self.get_issue_url(record),
+            number=self.get_issue(record),
+            cls="issue",
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return self.get_tags_from_labels(
+            record, [tag["name"] for tag in record.get("tags", [])]
+        )

@@ -98,7 +98,6 @@ class TestTeamworkIssue:
 
     @responses.activate
     def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record["todo-items"][0], extra)
         data = record["todo-items"][0]
         expected_data = {
             "project": data["project-name"],
@@ -115,7 +114,9 @@ class TestTeamworkIssue:
             "teamwork_id": int(data["id"]),
             "annotations": ["@Greg McCoy - Test comment", "@Bob Test - testing"],
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(
+            record["todo-items"][0], extra
+        ).to_task_data()
         assert actual_output == expected_data
 
     @responses.activate

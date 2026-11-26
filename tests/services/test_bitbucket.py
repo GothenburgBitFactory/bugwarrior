@@ -38,17 +38,15 @@ class TestBitbucketIssue:
             return make_service()
 
     def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record, extra)
-
         expected_output = {
             "project": extra["project"],
-            "priority": issue.PRIORITY_MAP[record["priority"]],
+            "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": extra["annotations"],
             "bitbucketurl": extra["url"],
             "bitbucketid": record["id"],
             "bitbuckettitle": record["title"],
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual_output == expected_output
 
