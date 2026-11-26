@@ -7,7 +7,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -51,47 +51,12 @@ class TeamworkTask(Task):
     udas: TeamworkUdas
 
 
-class TeamworkIssue(Issue):
-    PRIORITY_MAP = {"low": "L", "medium": "M", "high": "H"}
-
-    def get_task_url(self) -> str:
-        return self.extra["host"] + "/#/tasks/" + str(self.record["id"])
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["content"],
-            url=self.get_task_url(),
-            number=self.record["id"],
-        )
-
-    def to_taskwarrior(self) -> TeamworkTask:
-        modified = self.record.get("last-changed-on")
-        is_open = str(self.record["status"]) in ["reopened", "new"]
-
-        return TeamworkTask(
-            project=self.record["project-name"],
-            priority=self.get_priority(),
-            due=self.record.get("due-date"),
-            entry=self.record.get("created-on"),
-            end=None if is_open else modified,
-            modified=modified,
-            annotations=self.extra.get("annotations", []),
-            udas=TeamworkUdas(
-                url=self.get_task_url(),
-                title=self.record.get("content", ""),
-                description_long=self.record.get("description", ""),
-                project_id=self.record["project-id"],
-                status="Open" if is_open else "Closed",
-                id=self.record["id"],
-            ),
-        )
-
-
 class TeamworkService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = TeamworkIssue
     TASK_SCHEMA = TeamworkTask
     CONFIG_SCHEMA = TeamworkConfig
+
+    PRIORITY_MAP = {"low": "L", "medium": "M", "high": "H"}
 
     def __init__(
         self, config: TeamworkConfig, main_config: config.MainSectionConfig
@@ -130,3 +95,39 @@ class TeamworkService(Service):
                     "annotations": self.get_comments(issue),
                 }
                 yield self.get_task_for_record(issue, extra)
+
+    def get_task_url(self, record: dict[str, Any], extra: dict[str, Any]) -> str:
+        return extra["host"] + "/#/tasks/" + str(record["id"])
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=record["content"],
+            url=self.get_task_url(record, extra),
+            number=record["id"],
+        )
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> TeamworkTask:
+        modified = record.get("last-changed-on")
+        is_open = str(record["status"]) in ["reopened", "new"]
+
+        return TeamworkTask(
+            project=record["project-name"],
+            priority=self.get_priority(record),
+            due=record.get("due-date"),
+            entry=record.get("created-on"),
+            end=None if is_open else modified,
+            modified=modified,
+            annotations=extra.get("annotations", []),
+            udas=TeamworkUdas(
+                url=self.get_task_url(record, extra),
+                title=record.get("content", ""),
+                description_long=record.get("description", ""),
+                project_id=record["project-id"],
+                status="Open" if is_open else "Closed",
+                id=record["id"],
+            ),
+        )

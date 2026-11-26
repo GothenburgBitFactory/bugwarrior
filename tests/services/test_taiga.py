@@ -34,8 +34,7 @@ class TestTaigaIssue:
             "url": "this is a url",
         }
 
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record, extra).to_task_data()
         expected = {
             "annotations": [],
             "priority": "M",

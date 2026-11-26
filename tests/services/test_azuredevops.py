@@ -172,13 +172,11 @@ class TestAzureDevopsService:
         return make_service()
 
     def test_to_taskwarrior(self, service, record):
-        issue = service.get_issue_for_record(record)
         extra = {
             "project": None,
             "annotations": [],
             "namespace": "test_organization\\test_project",
         }
-        issue.extra.update(extra)
 
         expected = {
             "adotitle": record["fields"]["System.Title"],
@@ -198,7 +196,7 @@ class TestAzureDevopsService:
             "adoremainingwork": None,
             "adoparent": None,
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record, extra).to_task_data()
         assert actual_output == expected
 
     def test_issues(self, service):

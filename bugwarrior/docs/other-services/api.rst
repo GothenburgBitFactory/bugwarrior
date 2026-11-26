@@ -49,5 +49,12 @@ v2.0
   define ``KEYRING_SERVICE`` instead.
 - Added ``ServiceConfig.KEYRING_SERVICE`` as a format string for generating the
   keyring service identifier from service configuration fields.
-- Added ``Issue.render_tags_from_labels(labels)`` for rendering taskwarrior tags
-  from service labels with ``label_template``.
+- Added ``Service.render_tags_from_labels(record, labels)`` for rendering
+  taskwarrior tags from service labels with ``label_template``.
+- Removed the ``Issue`` class, ``Service.ISSUE_CLASS`` and
+  ``Service.get_issue_for_record``. A service now maps a record itself:
+  ``to_taskwarrior``, ``get_default_description``, ``PRIORITY_MAP``,
+  ``get_priority``, ``get_tags_from_labels`` and ``build_default_description``
+  moved from ``Issue`` to ``Service``. The methods which read the record now
+  take it as their first argument, and ``to_taskwarrior`` and
+  ``get_default_description`` also take the computed ``extra`` data.

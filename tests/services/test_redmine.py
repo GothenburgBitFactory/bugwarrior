@@ -61,14 +61,14 @@ class TestRedmineHours:
         record["spent_hours"] = hours
         record["estimated_hours"] = hours
 
-        task_data = service.get_issue_for_record(record).to_taskwarrior()
+        task_data = service.to_taskwarrior(record, {})
 
         data = task_data.to_task_data()
         assert data["redminespenthours"] == expected
         assert data["redmineestimatedhours"] == expected
 
     def test_absent_hours_are_empty(self, service, record):
-        data = service.get_issue_for_record(record).to_taskwarrior()
+        data = service.to_taskwarrior(record, {})
 
         task_data = data.to_task_data()
         assert task_data["redminespenthours"] is None
@@ -79,11 +79,9 @@ class TestRedmineIssue:
     def test_to_taskwarrior(self, service, record):
         arbitrary_url = "http://lkjlj.com"
 
-        issue = service.get_issue_for_record(record)
-
         expected_output = {
             "annotations": [],
-            "project": issue.get_project_name(),
+            "project": service.get_project_name(record),
             "priority": "H",
             "redmineduedate": None,
             "redmineassignedto": record["assigned_to"]["name"],
@@ -106,8 +104,8 @@ class TestRedmineIssue:
         def get_url(*args):
             return arbitrary_url
 
-        with mock.patch.object(issue, "get_issue_url", side_effect=get_url):
-            actual_output = issue.to_taskwarrior().to_task_data()
+        with mock.patch.object(service, "get_issue_url", side_effect=get_url):
+            actual_output = service.to_taskwarrior(record, {}).to_task_data()
 
         assert actual_output == expected_output
 

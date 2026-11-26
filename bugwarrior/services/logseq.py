@@ -10,7 +10,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Status, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -132,7 +132,11 @@ class LogseqTask(Task):
     udas: LogseqUdas
 
 
-class LogseqIssue(Issue):
+class LogseqService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = LogseqTask
+    CONFIG_SCHEMA = LogseqConfig
+
     # Local 2038-01-18, with time 00:00:00.
     # A date far away, with semantically meaningful to GTD users.
     # see https://taskwarrior.org/docs/dates/
@@ -155,6 +159,29 @@ class LogseqIssue(Issue):
         "CANCELED": "deleted",
         "CANCELLED": "deleted",
     }
+
+    def __init__(
+        self, config: LogseqConfig, main_config: config.MainSectionConfig
+    ) -> None:
+        super().__init__(config, main_config)
+        self.token = self.get_secret("token")
+        filter = '"' + '" "'.join(self.config.task_state) + '"'
+        self.client = LogseqClient(
+            host=self.config.host,
+            port=self.config.port,
+            token=self.token,
+            filter=filter,
+        )
+
+    def issues(self) -> Iterator[Task]:
+        graph_name = self.client.get_graph_name()
+        for issue in self.client.get_issues():
+            parent_page = self.client.get_page(issue[0]["parent"]["id"])
+            extra = {
+                "graph": graph_name,
+                "page_title": parent_page["originalName"] if parent_page else None,
+            }
+            yield self.get_task_for_record(issue[0], extra)
 
     # replace characters that cause escaping issues like [] and "
     # this is a workaround for https://github.com/ralphbean/taskw/issues/172
@@ -179,12 +206,12 @@ class LogseqIssue(Issue):
         )
 
     # get an optimized and formatted title
-    def get_formatted_title(self) -> str:
+    def get_formatted_title(self, record: dict[str, Any]) -> str:
         # use first line only and remove state and priority
         first_line = (
-            self.record["content"]
+            record["content"]
             .split("\n")[0]  # only use first line
-            .split(self.get_logseq_state() + " ")[1]  # remove state marker
+            .split(self.get_logseq_state(record) + " ")[1]  # remove state marker
             .replace("[#A] ", "")  # remove priority markers
             .replace("[#B] ", "")
             .replace("[#C] ", "")
@@ -192,7 +219,7 @@ class LogseqIssue(Issue):
         return self._unescape_content(first_line)
 
     # get a list of tags from the task content
-    def get_tags_from_content(self) -> list[str]:
+    def get_tags_from_content(self, record: dict[str, Any]) -> list[str]:
         # pattern match for #[[multi word]] tags and #single word tags
         # but ignore any non-tag use of the # character in URLs
         # like http://example.com/page#test or in `#code`
@@ -207,7 +234,7 @@ class LogseqIssue(Issue):
             + self.config.char_close_link
             + r"|#\S+"
             + ")",
-            self.get_formatted_title(),
+            self.get_formatted_title(record),
         )
         # compress format to single words and strip leading `#`
         tags = [self._compress_tag_format(t).lstrip("#") for t in tags]
@@ -215,13 +242,13 @@ class LogseqIssue(Issue):
 
     # get a list of annotations from the content
     def get_annotations_from_content(
-        self,
+        self, record: dict[str, Any]
     ) -> tuple[list[str], datetime | None, datetime | None]:
         annotations = []
         scheduled_date = None
         deadline_date = None
         in_logbook = False
-        for line in self.record["content"].split("\n"):
+        for line in record["content"].split("\n"):
             # Ignore things which are only useful within Logseq
             if in_logbook:
                 if line.startswith(":END:"):
@@ -246,11 +273,11 @@ class LogseqIssue(Issue):
         annotations.pop(0)  # remove first line
         return annotations, scheduled_date, deadline_date
 
-    def get_url(self) -> str:
-        return f"logseq://graph/{self.extra['graph']}?block-id={self.record['uuid']}"
+    def get_url(self, record: dict[str, Any], extra: dict[str, Any]) -> str:
+        return f"logseq://graph/{extra['graph']}?block-id={record['uuid']}"
 
-    def get_logseq_state(self) -> str:
-        return self.record["marker"]
+    def get_logseq_state(self, record: dict[str, Any]) -> str:
+        return record["marker"]
 
     def get_scheduled_date(self, scheduled: str) -> datetime | None:
         # format is <YYYY-MO-DD DAY HH:MM .+1d>
@@ -282,71 +309,47 @@ class LogseqIssue(Issue):
             log.warning(f"Could not parse date {date} from {scheduled}")
         return None
 
-    def _is_waiting(self) -> bool:
-        return self.get_logseq_state() in ["WAIT", "WAITING"]
+    def _is_waiting(self, record: dict[str, Any]) -> bool:
+        return self.get_logseq_state(record) in ["WAIT", "WAITING"]
 
-    def to_taskwarrior(self) -> LogseqTask:
-        annotations, scheduled_date, deadline_date = self.get_annotations_from_content()
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> LogseqTask:
+        annotations, scheduled_date, deadline_date = self.get_annotations_from_content(
+            record
+        )
         wait_date = min(
             [d for d in [scheduled_date, deadline_date, self.SOMEDAY] if d is not None]
         )
         return LogseqTask(
-            project=self.extra["graph"],
-            priority=self.get_priority(),
+            project=extra["graph"],
+            priority=self.get_priority(record),
             annotations=annotations,
-            tags=self.get_tags_from_labels(self.get_tags_from_content()),
+            tags=self.get_tags_from_labels(record, self.get_tags_from_content(record)),
             due=deadline_date,
             scheduled=scheduled_date,
-            wait=wait_date if self._is_waiting() else None,
-            status=self.STATE_MAP[self.get_logseq_state()],
+            wait=wait_date if self._is_waiting(record) else None,
+            status=self.STATE_MAP[self.get_logseq_state(record)],
             udas=LogseqUdas(
                 # Logseq can return the block id as a float (7146.0).
                 # The UDA holds a string, so round-trip through int.
-                id=str(int(self.record["id"])),
-                uuid=self.record["uuid"],
-                state=self.record["marker"],
-                title=self.get_formatted_title(),
-                uri=self.get_url(),
+                id=str(int(record["id"])),
+                uuid=record["uuid"],
+                state=record["marker"],
+                title=self.get_formatted_title(record),
+                uri=self.get_url(record, extra),
                 scheduled=scheduled_date,
                 deadline=deadline_date,
-                page=self.extra["page_title"],
+                page=extra["page_title"],
             ),
         )
 
-    def get_default_description(self) -> str:
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
         return self.build_default_description(
-            title=self.get_formatted_title(),
-            url=self.get_url() if self.config.inline_links else "",
-            number=self.record["id"],
+            title=self.get_formatted_title(record),
+            url=self.get_url(record, extra) if self.config.inline_links else "",
+            number=record["id"],
             cls="task",
         )
-
-
-class LogseqService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = LogseqIssue
-    TASK_SCHEMA = LogseqTask
-    CONFIG_SCHEMA = LogseqConfig
-
-    def __init__(
-        self, config: LogseqConfig, main_config: config.MainSectionConfig
-    ) -> None:
-        super().__init__(config, main_config)
-        self.token = self.get_secret("token")
-        filter = '"' + '" "'.join(self.config.task_state) + '"'
-        self.client = LogseqClient(
-            host=self.config.host,
-            port=self.config.port,
-            token=self.token,
-            filter=filter,
-        )
-
-    def issues(self) -> Iterator[Task]:
-        graph_name = self.client.get_graph_name()
-        for issue in self.client.get_issues():
-            parent_page = self.client.get_page(issue[0]["parent"]["id"])
-            extra = {
-                "graph": graph_name,
-                "page_title": parent_page["originalName"] if parent_page else None,
-            }
-            yield self.get_task_for_record(issue[0], extra)

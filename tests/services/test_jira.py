@@ -132,11 +132,9 @@ class TestJiraIssue:
             "sprint_field_names": [],
         }
 
-        issue = service.get_issue_for_record(record, extra)
-
         expected_output = {
             "project": PROJECT,
-            "priority": (issue.PRIORITY_MAP[record["fields"]["priority"]]),
+            "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
             "annotations": extra["annotations"],
             "due": None,
             "tags": [],
@@ -158,8 +156,8 @@ class TestJiraIssue:
         def get_url(*args):
             return url
 
-        with mock.patch.object(issue, "get_url", side_effect=get_url):
-            actual_output = issue.to_taskwarrior().to_task_data()
+        with mock.patch.object(service, "get_url", side_effect=get_url):
+            actual_output = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual_output == expected_output
 
@@ -175,11 +173,9 @@ class TestJiraIssue:
             "sprint_field_names": service.sprint_field_names,
         }
 
-        issue = service.get_issue_for_record(record, extra)
-
         expected_output = {
             "project": PROJECT,
-            "priority": (issue.PRIORITY_MAP[record["fields"]["priority"]]),
+            "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
             "annotations": extra["annotations"],
             "due": datetime(2016, 9, 23, 16, 8, tzinfo=UTC),
             "tags": [],
@@ -201,8 +197,8 @@ class TestJiraIssue:
         def get_url(*args):
             return url
 
-        with mock.patch.object(issue, "get_url", side_effect=get_url):
-            actual_output = issue.to_taskwarrior().to_task_data()
+        with mock.patch.object(service, "get_url", side_effect=get_url):
+            actual_output = service.to_taskwarrior(record, extra).to_task_data()
 
         assert actual_output == expected_output
 
@@ -247,17 +243,13 @@ class TestJiraIssue:
         assert "jiramyextra" not in data
 
     def test_get_due(self, service, record_with_due):
-        issue = service.get_issue_for_record(
-            record_with_due, extra={"sprint_field_names": service.sprint_field_names}
-        )
+        extra = {"sprint_field_names": service.sprint_field_names}
 
-        assert issue.get_due() == "2016-09-23T16:08:00.000Z"
+        assert service.get_due(record_with_due, extra) == "2016-09-23T16:08:00.000Z"
 
     def test_get_due_sprint_dict_missing_end_date(self, service, record):
         record["fields"]["Sprint"] = [{"id": 1, "state": "active", "name": "Sprint 1"}]
 
-        issue = service.get_issue_for_record(
-            record, extra={"sprint_field_names": service.sprint_field_names}
-        )
+        extra = {"sprint_field_names": service.sprint_field_names}
 
-        assert issue.get_due() is None
+        assert service.get_due(record, extra) is None

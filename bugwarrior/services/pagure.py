@@ -8,7 +8,7 @@ from pydantic import AliasChoices, Field, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -71,45 +71,8 @@ class PagureTask(Task):
     udas: PagureUdas
 
 
-class PagureIssue(Issue):
-    def to_taskwarrior(self) -> PagureTask:
-        if self.extra["type"] == "pull_request":
-            priority = "H"
-        else:
-            priority = self.config.default_priority
-
-        return PagureTask(
-            project=self.extra["project"],
-            priority=priority,
-            annotations=self.extra.get("annotations", []),
-            tags=self.get_tags(),
-            udas=PagureUdas(
-                title=self.record["title"],
-                datecreated=datetime.datetime.fromtimestamp(
-                    int(self.record["date_created"]), datetime.UTC
-                ),
-                repo=self.record["repo"],
-                url=self.record["html_url"],
-                type=self.extra["type"],
-                id=self.record["id"],
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        return self.get_tags_from_labels(self.record.get("tags", []))
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["title"],
-            url=self.record["html_url"],
-            number=self.record["id"],
-            cls=self.extra["type"],
-        )
-
-
 class PagureService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = PagureIssue
     TASK_SCHEMA = PagureTask
     CONFIG_SCHEMA = PagureConfig
 
@@ -211,3 +174,41 @@ class PagureService(Service):
                 "annotations": self.annotations(issue),
             }
             yield self.get_task_for_record(issue, extra)
+
+    def to_taskwarrior(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> PagureTask:
+        if extra["type"] == "pull_request":
+            priority = "H"
+        else:
+            priority = self.config.default_priority
+
+        return PagureTask(
+            project=extra["project"],
+            priority=priority,
+            annotations=extra.get("annotations", []),
+            tags=self.get_tags(record),
+            udas=PagureUdas(
+                title=record["title"],
+                datecreated=datetime.datetime.fromtimestamp(
+                    int(record["date_created"]), datetime.UTC
+                ),
+                repo=record["repo"],
+                url=record["html_url"],
+                type=extra["type"],
+                id=record["id"],
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return self.get_tags_from_labels(record, record.get("tags", []))
+
+    def get_default_description(
+        self, record: dict[str, Any], extra: dict[str, Any]
+    ) -> str:
+        return self.build_default_description(
+            title=record["title"],
+            url=record["html_url"],
+            number=record["id"],
+            cls=extra["type"],
+        )
