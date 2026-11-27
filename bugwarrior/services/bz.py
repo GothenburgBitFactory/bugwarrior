@@ -267,7 +267,7 @@ class BugzillaService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> BugzillaTask:
         return BugzillaTask(
             project=record["component"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
             udas=BugzillaUdas(
                 url=record["url"],

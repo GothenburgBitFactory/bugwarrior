@@ -321,7 +321,7 @@ class LogseqService(Service):
         )
         return LogseqTask(
             project=record["graph"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=annotations,
             tags=self.get_tags_from_labels(record, self.get_tags_from_content(record)),
             due=deadline_date,

@@ -293,7 +293,7 @@ class JiraService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> JiraTask:
         return JiraTask(
             project=self.get_project(record),
-            priority=self.get_priority(record),
+            priority=self.get_priority(self.get_priority_name(record)),
             annotations=self.get_annotations(record),
             tags=self.get_tags(record),
             due=self.get_due(record),
@@ -390,15 +390,14 @@ class JiraService(Service):
         except (TypeError, KeyError):
             return None
 
-    def get_priority(self, record: dict[str, Any]) -> config.Priority:
+    def get_priority_name(self, record: dict[str, Any]) -> str:
         value = record["fields"].get("priority")
         try:
             value = value["name"]
         except TypeError:
             value = str(value)
         # priority.name format: "1 - Critical"
-        map_key = value.strip().split()[-1]
-        return self.PRIORITY_MAP.get(map_key, self.config.default_priority)
+        return value.strip().split()[-1]
 
     def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(

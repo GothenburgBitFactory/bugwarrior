@@ -60,3 +60,6 @@ v2.0
 - Removed the ``extra`` argument. A service which computes data that is not
   part of the record adds it to the record before calling
   ``get_task_for_record``.
+- Changed ``Service.get_priority`` to take the raw priority value instead of
+  the record, so a service passes the field that holds it:
+  ``self.get_priority(record.get("severity"))``.
