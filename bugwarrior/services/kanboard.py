@@ -118,7 +118,7 @@ class KanboardService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> KanboardTask:
         return KanboardTask(
             project=self.get_project(record),
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=self.get_annotations(record),
             tags=self.get_tags(record),
             due=self.get_due(record),

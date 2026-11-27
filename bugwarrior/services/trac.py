@@ -149,7 +149,7 @@ class TracService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> TracTask:
         return TracTask(
             project=record["project_name"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=record["annotations"],
             udas=TracUdas(
                 summary=record["summary"],
@@ -167,9 +167,4 @@ class TracService(Service):
 
         return self.build_default_description(
             title=record["summary"], url=record["url"], number=number, cls="issue"
-        )
-
-    def get_priority(self, record: dict[str, Any]) -> config.Priority:
-        return self.PRIORITY_MAP.get(
-            record.get("priority", ""), self.config.default_priority
         )

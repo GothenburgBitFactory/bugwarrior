@@ -143,7 +143,7 @@ class YoutrackService(Service):
         number = self.get_number_in_project(record)
         return YoutrackTask(
             project=self.get_project(record),
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             tags=self.get_tags(record),
             udas=YoutrackUdas(
                 issue=self.get_issue(record),

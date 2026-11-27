@@ -206,17 +206,13 @@ class AzureDevopsService(Service):
             issue["annotations"] = self.annotations(issue)
             yield self.get_task_for_record(issue)
 
-    def get_priority(self, record: dict[str, Any]) -> config.Priority:
-        value = record["fields"].get(
-            "Microsoft.VSTS.Common.Priority", self.config.default_priority
-        )
-        return self.PRIORITY_MAP.get(value, self.config.default_priority)
-
     def to_taskwarrior(self, record: dict[str, Any]) -> AzureDevopsTask:
         fields = record["fields"]
         return AzureDevopsTask(
             project=record["project"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(
+                record["fields"].get("Microsoft.VSTS.Common.Priority")
+            ),
             annotations=record.get("annotations", []),
             entry=fields.get("System.CreatedDate"),
             end=fields.get("Microsoft.VSTS.Common.ClosedDate"),
