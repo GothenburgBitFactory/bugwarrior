@@ -164,7 +164,7 @@ class LogseqService(Service):
         self, config: LogseqConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.token = self.get_secret("token")
+        self.token = self.config.get_secret("token")
         filter = '"' + '" "'.join(self.config.task_state) + '"'
         self.client = LogseqClient(
             host=self.config.host,

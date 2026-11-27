@@ -65,3 +65,6 @@ v2.0
   ``build_annotations(self.main_config, annotations, url)``.
 - Removed ``Issue.get_default_description``. ``to_taskwarrior`` sets the
   ``description`` of the task itself, usually with ``build_default_description``.
+- Moved ``Service.get_secret(key, login)`` to
+  ``ServiceConfig.get_secret(key, login)``. A service calls
+  ``self.config.get_secret("token")``.

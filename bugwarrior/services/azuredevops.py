@@ -147,7 +147,7 @@ class AzureDevopsService(Service):
     ) -> None:
         super().__init__(config, main_config)
         self.client = AzureDevopsClient(
-            pat=self.get_secret("PAT"),
+            pat=self.config.get_secret("PAT"),
             project=self.config.project,
             org=self.config.organization,
             host=self.config.host,

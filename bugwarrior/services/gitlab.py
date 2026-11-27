@@ -413,7 +413,7 @@ class GitlabService(Service):
     ) -> None:
         super().__init__(config, main_config)
 
-        token = self.get_secret("token", self.config.login)
+        token = self.config.get_secret("token", self.config.login)
         self.gitlab_client = GitlabClient(
             host=self.config.host,
             token=token,

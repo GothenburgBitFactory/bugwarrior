@@ -133,10 +133,10 @@ class RedMineService(Service):
     ) -> None:
         super().__init__(config, main_config)
 
-        self.key = self.get_secret("key")
+        self.key = self.config.get_secret("key")
 
         password = (
-            self.get_secret("password", self.config.login)
+            self.config.get_secret("password", self.config.login)
             if self.config.login
             else None
         )

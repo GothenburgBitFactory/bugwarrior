@@ -63,7 +63,7 @@ class TracService(Service):
     ) -> None:
         super().__init__(config, main_config)
         if self.config.username:
-            password = self.get_secret("password", self.config.username)
+            password = self.config.get_secret("password", self.config.username)
 
             auth = urllib.parse.quote_plus(f"{self.config.username}:{password}@")
         else:

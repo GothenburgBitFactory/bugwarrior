@@ -256,7 +256,7 @@ class GithubService(Service):
     ) -> None:
         super().__init__(config, main_config)
 
-        auth = {"token": self.get_secret("token", self.config.login)}
+        auth = {"token": self.config.get_secret("token", self.config.login)}
         self.client = GithubClient(self.config.host, auth)
 
     def get_owned_repo_issues(self, tag: str) -> GithubIssueMap:

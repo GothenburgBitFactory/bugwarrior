@@ -115,7 +115,7 @@ class TodoistService(Service):
         self, config: TodoistConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.token = self.get_secret("token")
+        self.token = self.config.get_secret("token")
 
         # apply additional filters
         filter = self.config.filter

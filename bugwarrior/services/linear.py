@@ -79,7 +79,7 @@ class LinearService(Service):
         self.session = requests.Session()
         self.session.headers.update(
             {
-                "Authorization": self.get_secret("api_token"),
+                "Authorization": self.config.get_secret("api_token"),
                 "Content-Type": "application/json",
             }
         )

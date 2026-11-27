@@ -116,7 +116,7 @@ class BugzillaService(Service):
             force_rest_kwargs = {"force_rest": True}
 
         if self.config.api_key:
-            api_key = self.get_secret("api_key")
+            api_key = self.config.get_secret("api_key")
             try:
                 self.bz = bugzilla.Bugzilla(
                     url=self.config.base_uri, api_key=api_key, **force_rest_kwargs
@@ -126,7 +126,7 @@ class BugzillaService(Service):
         else:
             self.bz = bugzilla.Bugzilla(url=self.config.base_uri, **force_rest_kwargs)
             if self.config.password:
-                password = self.get_secret("password", self.config.username)
+                password = self.config.get_secret("password", self.config.username)
                 self.bz.login(self.config.username, password)
 
     def get_owner(self, issue: dict[str, Any]) -> str:

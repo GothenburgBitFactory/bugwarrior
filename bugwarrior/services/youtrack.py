@@ -123,7 +123,7 @@ class YoutrackService(Service):
             urllib3.disable_warnings()
             self.session.verify = False
 
-        token = self.get_secret("token", self.config.login)
+        token = self.config.get_secret("token", self.config.login)
         self.session.headers["Authorization"] = f"Bearer {token}"
 
     def issues(self) -> Iterator[Task]:

@@ -56,7 +56,7 @@ class TaigaService(Service):
         self, config: TaigaConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.auth_token = self.get_secret("auth_token")
+        self.auth_token = self.config.get_secret("auth_token")
         self.session = requests.session()
         self.session.headers.update(
             {"Accept": "application/json", "Authorization": f"Bearer {self.auth_token}"}

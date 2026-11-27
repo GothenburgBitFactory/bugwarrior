@@ -233,7 +233,7 @@ The ``description`` of the task should come from the ``build_default_description
 
 .. note::
 
-  Sensitive configuration values should be fetched with ``self.get_secret()`` so that they can be optionally retrieved with :ref:`oracles <Secret Management>`.
+  Sensitive configuration values should be fetched with ``self.config.get_secret()`` so that they can be optionally retrieved with :ref:`oracles <Secret Management>`.
 
 .. note::
 

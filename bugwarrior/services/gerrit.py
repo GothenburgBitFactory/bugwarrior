@@ -58,7 +58,7 @@ class GerritService(Service):
         self, config: GerritConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.password = self.get_secret("password", self.config.username)
+        self.password = self.config.get_secret("password", self.config.username)
         self.session = requests.session()
         self.session.headers.update(
             {"Accept": "application/json", "Accept-Encoding": "gzip"}

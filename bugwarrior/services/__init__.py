@@ -16,7 +16,7 @@ from jinja2 import Template
 from pydantic import ValidationError
 import requests
 
-from bugwarrior.config import schema, secrets
+from bugwarrior.config import schema
 from bugwarrior.config.validation import raise_template_error
 
 if TYPE_CHECKING:
@@ -177,22 +177,6 @@ class Service(abc.ABC):
         self.main_config: schema.MainSectionConfig = main_config
 
         log.info("Working on [%s]", self.config.target)
-
-    def get_secret(self, key: str, login: str = "nousername") -> str:
-        """Get a secret value, potentially from an :ref:`oracle <Secret Management>`.
-
-        The secret key need not be a *password*, per se.
-
-        :param `key`: Name of the configuration field of the given secret.
-        :param `login`: Username associated with the password in a keyring, if
-            applicable.
-        """
-        password = getattr(self.config, key)
-        if not password or password.startswith("@oracle:"):
-            password = secrets.get_service_password(
-                self.config.keyring_service, login, oracle=password
-            )
-        return password
 
     @abc.abstractmethod
     def to_taskwarrior(self, record: dict[str, Any]) -> "Task":

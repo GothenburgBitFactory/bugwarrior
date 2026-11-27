@@ -252,10 +252,10 @@ class JiraService(Service):
             "verify": self.config.verify_ssl,
         }
         if self.config.PAT:
-            pat = self.get_secret("PAT", self.config.username)
+            pat = self.config.get_secret("PAT", self.config.username)
             return JIRA(options=jira_options, token_auth=pat)
 
-        password = self.get_secret("password", self.config.username)
+        password = self.config.get_secret("password", self.config.username)
         if password == "@kerberos":
             return JIRA(options=jira_options, kerberos=True)
         if self.config.use_cookies:

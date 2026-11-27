@@ -68,7 +68,7 @@ class KanboardService(Service):
         self, config: KanboardConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        password = self.get_secret("password", self.config.username)
+        password = self.config.get_secret("password", self.config.username)
         self.client = Client(
             f"{self.config.url}/jsonrpc.php", self.config.username, password
         )

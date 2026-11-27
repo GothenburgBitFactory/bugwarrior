@@ -86,7 +86,7 @@ class BitbucketService(Service):
     ) -> None:
         super().__init__(config, main_config)
 
-        oauth = (self.config.key, self.get_secret("secret", self.config.key))
+        oauth = (self.config.key, self.config.get_secret("secret", self.config.key))
         refresh_token = self.main_config.data.get("bitbucket_refresh_token")
 
         if refresh_token:
