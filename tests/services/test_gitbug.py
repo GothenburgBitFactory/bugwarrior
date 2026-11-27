@@ -53,7 +53,7 @@ class TestGitBugIssue:
             "project": "unspecified",
             "tags": [],
         }
-        actual = service.to_taskwarrior(record, {}).to_task_data()
+        actual = service.to_taskwarrior(record).to_task_data()
 
         assert actual == expected
 

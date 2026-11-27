@@ -168,25 +168,22 @@ class PagureService(Service):
             # https://pagure.com/ralphbean/bugwarrior/issues/159
             issue["repo"] = repo
 
-            extra = {
-                "project": repo,
-                "type": "pull_request" if "branch" in issue else "issue",
-                "annotations": self.annotations(issue),
-            }
-            yield self.get_task_for_record(issue, extra)
+            # Raw Pagure pull requests have their own "project" key.
+            issue["project_name"] = repo
+            issue["type"] = "pull_request" if "branch" in issue else "issue"
+            issue["annotations"] = self.annotations(issue)
+            yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> PagureTask:
-        if extra["type"] == "pull_request":
+    def to_taskwarrior(self, record: dict[str, Any]) -> PagureTask:
+        if record["type"] == "pull_request":
             priority = "H"
         else:
             priority = self.config.default_priority
 
         return PagureTask(
-            project=extra["project"],
+            project=record["project_name"],
             priority=priority,
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             tags=self.get_tags(record),
             udas=PagureUdas(
                 title=record["title"],
@@ -195,7 +192,7 @@ class PagureService(Service):
                 ),
                 repo=record["repo"],
                 url=record["html_url"],
-                type=extra["type"],
+                type=record["type"],
                 id=record["id"],
             ),
         )
@@ -203,12 +200,10 @@ class PagureService(Service):
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(record, record.get("tags", []))
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record["title"],
             url=record["html_url"],
             number=record["id"],
-            cls=extra["type"],
+            cls=record["type"],
         )

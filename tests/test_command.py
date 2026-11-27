@@ -51,13 +51,15 @@ def yields_one(target_specific_url=False):
             "url": "https://example.com",
             "number": 10,
             "labels": [],
+            "project": "one",
+            "type": "issue",
+            "annotations": [],
         }
 
         if target_specific_url:
             record["url"] = f"https://example.com/{self.config.target}"
 
-        extra = {"project": "one", "type": "issue", "annotations": []}
-        yield self.get_task_for_record(record, extra)
+        yield self.get_task_for_record(record)
 
     return issues
 

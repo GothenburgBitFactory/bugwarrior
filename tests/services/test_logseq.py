@@ -14,6 +14,8 @@ SERVICE_CONFIG = {
     "token": "TESTTOKEN",
 }
 
+BASE_URI = "logseq://graph/Test?block-id="
+
 
 @pytest.fixture
 def record():
@@ -59,12 +61,9 @@ def record():
 
 
 @pytest.fixture
-def extra():
-    return {
-        "baseURI": "logseq://graph/Test?block-id=",
-        "graph": "Test",
-        "page_title": "TestPageTitle",
-    }
+def added_fields():
+    """Return the fields that issues() adds to each Logseq block."""
+    return {"graph": "Test", "page_title": "TestPageTitle"}
 
 
 @pytest.fixture
@@ -90,7 +89,7 @@ class TestLogseqIssue:
         service.client = mock.MagicMock(spec=LogseqClient)
         return service
 
-    def test_to_taskwarrior(self, service, record, extra):
+    def test_to_taskwarrior(self, service, record, added_fields):
         expected = {
             "annotations": [],
             "due": datetime.datetime(year=2025, month=7, day=31),
@@ -98,59 +97,59 @@ class TestLogseqIssue:
             "wait": None,
             "status": "pending",
             "priority": "L",
-            "project": extra["graph"],
+            "project": added_fields["graph"],
             "tags": [],
             "logseqid": str(record["id"]),
             "logsequuid": record["uuid"],
             "logseqstate": record["marker"],
             "logseqtitle": "Do something http://example.com/page#NotATag `#code`"
             + " #【Test tag one】 #【TestTagTwo】 #TestTagThree",
-            "logsequri": extra["baseURI"] + record["uuid"],
+            "logsequri": BASE_URI + record["uuid"],
             "logseqscheduled": datetime.datetime(year=2025, month=7, day=1),
             "logseqdeadline": datetime.datetime(year=2025, month=7, day=31),
             "logseqpage": "TestPageTitle",
         }
 
-        actual = service.to_taskwarrior(record, extra).to_task_data()
+        actual = service.to_taskwarrior(record | added_fields).to_task_data()
 
         assert actual == expected
 
-    def test_to_taskwarrior_float_id(self, service, record, extra):
+    def test_to_taskwarrior_float_id(self, service, record, added_fields):
         # Logseq may return the block id as a float (7146.0), which would
         # otherwise be stored as the string "7146.000000" and break the
         # unique key across syncs.
         record["id"] = float(record["id"])
-        actual = service.to_taskwarrior(record, extra)
+        actual = service.to_taskwarrior(record | added_fields)
 
         assert actual.udas.id == "7146"
 
-    def test_to_taskwarrior_with_tags(self, make_service, record, extra):
+    def test_to_taskwarrior_with_tags(self, make_service, record, added_fields):
         overrides = {"import_labels_as_tags": "True"}
         service = make_service(**overrides)
-        actual = service.to_taskwarrior(record, extra).to_task_data()
+        actual = service.to_taskwarrior(record | added_fields).to_task_data()
         assert actual["tags"] == ["Testtagone", "TestTagTwo", "TestTagThree"]
 
-    def test_to_taskwarrior_todo(self, service, record, extra):
+    def test_to_taskwarrior_todo(self, service, record, added_fields):
         record["content"] = "TODO test task in todo state\n"
         record["marker"] = "TODO"
-        actual = service.to_taskwarrior(record, extra).to_task_data()
+        actual = service.to_taskwarrior(record | added_fields).to_task_data()
         assert actual["status"] == "pending"
 
-    def test_to_taskwarrior_waiting(self, service, record, extra):
+    def test_to_taskwarrior_waiting(self, service, record, added_fields):
         record["content"] = "WAITING test task in waiting state\n"
         record["marker"] = "WAITING"
-        actual = service.to_taskwarrior(record, extra).to_task_data()
+        actual = service.to_taskwarrior(record | added_fields).to_task_data()
         assert actual["status"] == "pending"
         assert actual["wait"] == LogseqService.SOMEDAY
 
-    def test_to_taskwarrior_dates_with_time(self, service, record, extra):
+    def test_to_taskwarrior_dates_with_time(self, service, record, added_fields):
         record["content"] = (
             "DOING test schedule and deadline dates with times\n"
             "SCHEDULED: <2025-07-01 Tue 12:30>\n"
             "DEADLINE: <2025-07-31 Thu 12:30>"
         )
 
-        actual = service.to_taskwarrior(record, extra).to_task_data()
+        actual = service.to_taskwarrior(record | added_fields).to_task_data()
 
         scheduled = datetime.datetime(year=2025, month=7, day=1, hour=12, minute=30)
         deadline = datetime.datetime(year=2025, month=7, day=31, hour=12, minute=30)
@@ -159,14 +158,14 @@ class TestLogseqIssue:
         assert actual["logseqscheduled"] == scheduled
         assert actual["logseqdeadline"] == deadline
 
-    def test_to_taskwarrior_dates_with_repeat(self, service, record, extra):
+    def test_to_taskwarrior_dates_with_repeat(self, service, record, added_fields):
         record["content"] = (
             "DOING test schedule and deadline dates with times\n"
             "SCHEDULED: <2025-07-01 Tue 12:30 .+1d>\n"
             "DEADLINE: <2025-07-31 Thu .+1d>"
         )
 
-        actual = service.to_taskwarrior(record, extra).to_task_data()
+        actual = service.to_taskwarrior(record | added_fields).to_task_data()
 
         scheduled = datetime.datetime(year=2025, month=7, day=1, hour=12, minute=30)
         deadline = datetime.datetime(year=2025, month=7, day=31)
@@ -175,8 +174,8 @@ class TestLogseqIssue:
         assert actual["logseqscheduled"] == scheduled
         assert actual["logseqdeadline"] == deadline
 
-    def test_issues(self, service, record, extra, page):
-        service.client.get_graph_name.return_value = extra["graph"]
+    def test_issues(self, service, record, added_fields, page):
+        service.client.get_graph_name.return_value = added_fields["graph"]
         service.client.get_issues.return_value = [[record]]
         service.client.get_page.return_value = page
         task = next(service.issues())
@@ -186,21 +185,21 @@ class TestLogseqIssue:
             "description": f"(bw)#{record['id']}"
             + " - Do something http://example.com/pag"
             + " .. "
-            + extra["baseURI"]
+            + BASE_URI
             + record["uuid"],
             "due": datetime.datetime(year=2025, month=7, day=31),
             "scheduled": datetime.datetime(year=2025, month=7, day=1),
             "wait": None,
             "status": "pending",
             "priority": "L",
-            "project": extra["graph"],
+            "project": added_fields["graph"],
             "tags": [],
             "logseqid": str(record["id"]),
             "logsequuid": record["uuid"],
             "logseqstate": record["marker"],
             "logseqtitle": "Do something http://example.com/page#NotATag `#code`"
             + " #【Test tag one】 #【TestTagTwo】 #TestTagThree",
-            "logsequri": extra["baseURI"] + record["uuid"],
+            "logsequri": BASE_URI + record["uuid"],
             "logseqscheduled": datetime.datetime(year=2025, month=7, day=1),
             "logseqdeadline": datetime.datetime(year=2025, month=7, day=31),
             "logseqpage": "Jul 1st, 2025",

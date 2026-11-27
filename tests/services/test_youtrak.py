@@ -31,11 +31,6 @@ def record():
     }
 
 
-@pytest.fixture
-def extra():
-    return {}
-
-
 class TestYoutrackService:
     @pytest.fixture
     def config(self):
@@ -54,7 +49,7 @@ class TestYoutrackService:
 
 class TestYoutrackIssue:
     def test_get_tags_from_labels_uses_legacy_tag_options(
-        self, caplog, make_service, record, extra
+        self, caplog, make_service, record
     ):
         service = make_service(import_tags=True, tag_template="yt_{{tag|lower}}")
 
@@ -70,17 +65,14 @@ class TestYoutrackIssue:
         )
 
     def test_refine_record_does_not_apply_legacy_tag_template_as_field_template(
-        self, make_service, record, extra
+        self, make_service, record
     ):
         service = make_service(import_tags=True, tag_template="yt_{{tag|lower}}")
 
         assert service.config.templates == {}
-        assert service.get_task_for_record(record, extra).tags == [
-            "yt_bug",
-            "yt_new_feature",
-        ]
+        assert service.get_task_for_record(record).tags == ["yt_bug", "yt_new_feature"]
 
-    def test_to_taskwarrior(self, service, record, extra):
+    def test_to_taskwarrior(self, service, record):
         service.import_tags = True
 
         expected_output = {
@@ -93,7 +85,7 @@ class TestYoutrackIssue:
             "youtrackproject": "TEST",
             "youtracknumber": "1",
         }
-        actual_output = service.to_taskwarrior(record, extra).to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

@@ -90,27 +90,19 @@ class TeamworkService(Service):
                 or issue["userFollowingChanges"]
                 or (self.user_id in issue.get("responsible-party-ids", ""))
             ):
-                extra = {
-                    "host": self.config.host,
-                    "annotations": self.get_comments(issue),
-                }
-                yield self.get_task_for_record(issue, extra)
+                issue["host"] = self.config.host
+                issue["annotations"] = self.get_comments(issue)
+                yield self.get_task_for_record(issue)
 
-    def get_task_url(self, record: dict[str, Any], extra: dict[str, Any]) -> str:
-        return extra["host"] + "/#/tasks/" + str(record["id"])
+    def get_task_url(self, record: dict[str, Any]) -> str:
+        return record["host"] + "/#/tasks/" + str(record["id"])
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
-            title=record["content"],
-            url=self.get_task_url(record, extra),
-            number=record["id"],
+            title=record["content"], url=self.get_task_url(record), number=record["id"]
         )
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> TeamworkTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> TeamworkTask:
         modified = record.get("last-changed-on")
         is_open = str(record["status"]) in ["reopened", "new"]
 
@@ -121,9 +113,9 @@ class TeamworkService(Service):
             entry=record.get("created-on"),
             end=None if is_open else modified,
             modified=modified,
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             udas=TeamworkUdas(
-                url=self.get_task_url(record, extra),
+                url=self.get_task_url(record),
                 title=record.get("content", ""),
                 description_long=record.get("description", ""),
                 project_id=record["project-id"],

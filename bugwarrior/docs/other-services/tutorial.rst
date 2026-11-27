@@ -186,11 +186,11 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
                   ) for comment in comments['nodes'])
                   issue['annotations'] = self.build_annotations(annotations)
 
-              yield self.get_task_for_record(issue, {'project': 'gitbug'})
+              yield self.get_task_for_record(issue)
 
-      def to_taskwarrior(self, record, extra):
+      def to_taskwarrior(self, record):
           return GitBugTask(
-              project=extra['project'],
+              project=self.config.target,
               priority=self.config.default_priority,
               annotations=record.get('annotations', []),
               tags=self.get_tags(record),
@@ -207,14 +207,14 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
           return self.get_tags_from_labels(
               record, [label['name'] for label in record['labels']])
 
-      def get_default_description(self, record, extra):
+      def get_default_description(self, record):
           return self.build_default_description(title=record['title'], cls='bug')
 
 Here we see three required class attributes and three required methods.
 
 The ``API_VERSION`` is set to the latest, while ``TASK_SCHEMA`` and ``CONFIG_SCHEMA`` point to our previously defined classes.
 
-The ``issues`` method is a generator which passes each record fetched from the service to ``get_task_for_record``, which maps it to a task and applies the user's templates. The second argument holds data that the service computed and that is not part of the record.
+The ``issues`` method is a generator which passes each record fetched from the service to ``get_task_for_record``, which maps it to a task and applies the user's templates. If the service needs data that the API does not return in the record, such as annotations fetched separately, ``issues`` adds it to the record first.
 
 The ``to_taskwarrior`` method must return an instance of your ``Task`` subclass, populated from the record. Date fields accept the service's raw date strings, which are parsed and given a timezone for you. This mapping provides a consistent API across services, which enables bugwarrior to synchronize arbitrary tasks without knowing anything about the service they come from.
 
@@ -300,7 +300,7 @@ Create a test file. Declare ``SERVICE_CLASS`` and ``SERVICE_CONFIG`` at module l
       def test_to_taskwarrior(self, service, record):
           expected = { ... }
 
-          actual = service.to_taskwarrior(record, {'project': 'gitbug'}).to_task_data()
+          actual = service.to_taskwarrior(record).to_task_data()
 
           assert actual == expected
 
