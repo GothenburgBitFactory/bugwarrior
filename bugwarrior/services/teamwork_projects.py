@@ -115,7 +115,7 @@ class TeamworkService(Service):
         return TeamworkTask(
             description=description,
             project=record["project-name"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             due=record.get("due-date"),
             entry=record.get("created-on"),
             end=None if is_open else modified,

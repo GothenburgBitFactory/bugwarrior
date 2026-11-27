@@ -163,7 +163,7 @@ class NextcloudDeckService(Service):
         return NextcloudDeckTask(
             description=description,
             project=record["board"]["title"].lower().replace(" ", "_"),
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=record["annotations"],
             tags=self.get_tags(record),
             entry=datetime.datetime.fromtimestamp(record["createdAt"], tz=datetime.UTC),

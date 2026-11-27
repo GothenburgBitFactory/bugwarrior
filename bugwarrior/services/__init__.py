@@ -236,11 +236,9 @@ class Service(abc.ABC):
 
         return tags
 
-    def get_priority(self, record: dict[str, Any]) -> schema.Priority:
-        """Return the priority of this record, or the default_priority option."""
-        return self.PRIORITY_MAP.get(
-            record.get("priority"), self.config.default_priority
-        )
+    def get_priority(self, value: Any) -> schema.Priority:
+        """Map a service priority to a Taskwarrior one, or use default_priority."""
+        return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
     def _apply_templates(self, task: "Task") -> None:
         """Render the user's field and tag templates onto a mapped task.

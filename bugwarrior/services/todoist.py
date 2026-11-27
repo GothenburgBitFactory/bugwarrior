@@ -222,7 +222,7 @@ class TodoistService(Service):
         return TodoistTask(
             description=description,
             project=record["project"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
             tags=(
                 self.get_tags_from_labels(record, record["labels"])

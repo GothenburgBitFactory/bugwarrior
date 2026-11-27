@@ -68,3 +68,6 @@ v2.0
 - Moved ``Service.get_secret(key, login)`` to
   ``ServiceConfig.get_secret(key, login)``. A service calls
   ``self.config.get_secret("token")``.
+- Changed ``Service.get_priority`` to take the raw priority value instead of
+  the record, so a service passes the field that holds it:
+  ``self.get_priority(record.get("severity"))``.

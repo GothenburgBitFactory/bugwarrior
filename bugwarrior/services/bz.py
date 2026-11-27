@@ -278,7 +278,7 @@ class BugzillaService(Service):
         return BugzillaTask(
             description=description,
             project=record["component"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
             udas=BugzillaUdas(
                 url=record["url"],

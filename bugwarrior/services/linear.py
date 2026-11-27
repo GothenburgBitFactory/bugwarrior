@@ -200,7 +200,7 @@ class LinearService(Service):
                 ).lower()
                 or None
             ),
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             due=record.get("dueDate"),
             entry=record.get("createdAt"),
             annotations=[],

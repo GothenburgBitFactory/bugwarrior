@@ -251,7 +251,7 @@ class BitbucketService(Service):
         return BitbucketTask(
             description=description,
             project=record["project"],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=record["annotations"],
             udas=BitbucketUdas(
                 title=record["title"], url=record["url"], id=record["id"]

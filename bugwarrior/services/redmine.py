@@ -171,7 +171,7 @@ class RedMineService(Service):
             description=description,
             project=self.get_project_name(record),
             annotations=[],
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("priority", {}).get("name")),
             udas=RedMineUdas(
                 url=self.get_issue_url(record),
                 subject=record["subject"],
@@ -190,11 +190,6 @@ class RedMineService(Service):
                 estimatedhours=record.get("estimated_hours"),
                 spenthours=record.get("spent_hours"),
             ),
-        )
-
-    def get_priority(self, record: dict[str, Any]) -> config.Priority:
-        return self.PRIORITY_MAP.get(
-            record.get("priority", {}).get("name"), self.config.default_priority
         )
 
     def get_issue_url(self, record: dict[str, Any]) -> str:

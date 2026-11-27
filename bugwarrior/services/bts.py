@@ -169,7 +169,7 @@ class BTSService(Service):
         )
         return BTSTask(
             description=description,
-            priority=self.get_priority(record),
+            priority=self.get_priority(record.get("severity")),
             annotations=record.get("annotations", []),
             udas=BTSUdas(
                 subject=record["subject"],
@@ -180,9 +180,4 @@ class BTSService(Service):
                 forwarded=record["forwarded"],
                 status=record["status"],
             ),
-        )
-
-    def get_priority(self, record: dict[str, Any]) -> config.Priority:
-        return self.PRIORITY_MAP.get(
-            record.get("severity", ""), self.config.default_priority
         )
