@@ -659,7 +659,7 @@ class GitlabService(Service):
         number = record["id"] if record["record_type"] == "todo" else record["iid"]
         priority = self.get_type_priority(record)
         title = self.get_title(record)
-        description = (
+        body = (
             record["body"]
             if record["record_type"] == "todo"
             else record["truncated_description"]
@@ -671,7 +671,15 @@ class GitlabService(Service):
             elif milestone:
                 duedate = milestone["due_date"]
 
+        description = build_default_description(
+            self.main_config,
+            title=title,
+            url=record["issue_url"],
+            number=record.get("iid", ""),
+            cls=record["record_type"],
+        )
         return GitlabTask(
+            description=description,
             project=record["project_name"],
             priority=priority,
             annotations=record.get("annotations", []),
@@ -683,7 +691,7 @@ class GitlabService(Service):
                 repo=record["project_name"],
                 type=record["record_type"],
                 title=title,
-                description=description,
+                description=body,
                 milestone=(milestone or {}).get("title"),
                 number=str(number),
                 createdon=created,
@@ -709,12 +717,3 @@ class GitlabService(Service):
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(record, record.get("labels", []))
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=self.get_title(record),
-            url=record["issue_url"],
-            number=record.get("iid", ""),
-            cls=record["record_type"],
-        )

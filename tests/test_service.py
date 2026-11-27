@@ -40,10 +40,7 @@ def check_architecture(
 
 class TestService:
     def test_architecture(self):
-        check_architecture(
-            services.Service,
-            allowed_references={"to_taskwarrior": 2, "get_default_description": 2},
-        )
+        check_architecture(services.Service, allowed_references={"to_taskwarrior": 2})
 
     def test_build_annotations_default(self):
         service = get_mock_service(DumbService)

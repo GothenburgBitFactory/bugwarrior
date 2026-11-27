@@ -152,6 +152,7 @@ class TestLinearIssue:
         updated_timestamp = datetime(2025, 7, 25, 17, 3, 4, 0, tzinfo=UTC)
         closed_timestamp = datetime(2025, 7, 26, 17, 3, 4, 0, tzinfo=UTC)
         expected_output = {
+            "description": "(bw)#DUS-5 - DO STUFF .. https://linear.app/dustins-doings/issue/DUS-5/do-stuff",
             "project": "prj",
             "priority": "L",
             "due": None,
@@ -180,6 +181,7 @@ class TestLinearIssue:
         updated_timestamp = datetime(2025, 7, 24, 17, 8, 33, 0, tzinfo=UTC)
         due_timestamp = datetime(2025, 8, 22, 0, 0, 0, 0, tzinfo=UTC)
         expected_output = {
+            "description": "(bw)#DUS-1 - Interface Bugwarrior to Linear .. https://linear.app/dustins-doings/issue/DUS-1/bugwarrior",
             "project": None,
             "priority": "H",
             "due": due_timestamp,

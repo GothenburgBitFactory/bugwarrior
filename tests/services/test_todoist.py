@@ -114,6 +114,7 @@ class TestTodoistIssue:
 
     def test_to_taskwarrior(self, service, record, computed):
         expected = {
+            "description": "(bw)#1111111111111111 - TESTTASK .. https://app.todoist.com/app/task/testtask-1111111111111111",
             "annotations": [],
             "due": datetime(year=2025, month=7, day=1),
             "entry": datetime(year=2025, month=7, day=1, hour=4, minute=30, second=0),
@@ -158,7 +159,7 @@ class TestTodoistIssue:
         actual = service.to_taskwarrior(record | computed).to_task_data()
         assert actual.get("todoistparentid") == "1212121212121212"
         assert (
-            service.get_default_description(record | computed)
+            service.to_taskwarrior(record | computed).description
             == "(bw)Subtask ##1111111111111111"
             " - TESTTASK .."
             " https://app.todoist.com/app/task/testtask-1111111111111111"

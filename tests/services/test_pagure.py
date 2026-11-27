@@ -29,6 +29,7 @@ def record():
 class TestPagureIssue:
     def test_to_taskwarrior(self, service, record):
         expected = {
+            "description": "(bw)Is#1 - Hello World .. https://pagure.io/repo/issue/1",
             "annotations": [],
             "priority": "M",
             "project": "repo",

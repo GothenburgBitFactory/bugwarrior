@@ -438,7 +438,15 @@ class GithubService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GithubTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["html_url"],
+            number=record["number"],
+            cls=record["record_type"],
+        )
         return GithubTask(
+            description=description,
             project=record["project"],
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -466,12 +474,3 @@ class GithubService(Service):
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         labels = [label["name"] for label in record.get("labels", [])]
         return self.get_tags_from_labels(record, labels)
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["title"],
-            url=record["html_url"],
-            number=record["number"],
-            cls=record["record_type"],
-        )

@@ -197,7 +197,15 @@ class PivotalTrackerService(Service):
         return ", ".join(list(map(operator.itemgetter("username"), user_list))) or None
 
     def to_taskwarrior(self, record: dict[str, Any]) -> PivotalTrackerTask:
+        description = build_default_description(
+            self.main_config,
+            title=record.get("name", ""),
+            url=record.get("url", ""),
+            number=int(record["id"]),
+            cls=record.get("story_type", "issue"),
+        )
         return PivotalTrackerTask(
+            description=description,
             project=re.sub(r"[^a-zA-Z0-9]", "_", record["project_name"]).lower(),
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -224,12 +232,3 @@ class PivotalTrackerService(Service):
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         labels = [label["name"] for label in record.get("labels", [])]
         return self.get_tags_from_labels(record, labels)
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record.get("name", ""),
-            url=record.get("url", ""),
-            number=int(record["id"]),
-            cls=record.get("story_type", "issue"),
-        )

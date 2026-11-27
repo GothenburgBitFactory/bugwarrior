@@ -182,7 +182,15 @@ class PagureService(Service):
         else:
             priority = self.config.default_priority
 
+        description = build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["html_url"],
+            number=record["id"],
+            cls=record["type"],
+        )
         return PagureTask(
+            description=description,
             project=record["project_name"],
             priority=priority,
             annotations=record.get("annotations", []),
@@ -201,12 +209,3 @@ class PagureService(Service):
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(record, record.get("tags", []))
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["title"],
-            url=record["html_url"],
-            number=record["id"],
-            cls=record["type"],
-        )

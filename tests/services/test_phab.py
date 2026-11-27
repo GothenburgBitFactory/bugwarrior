@@ -24,6 +24,7 @@ class TestPhabricatorIssue:
         service.import_labels_as_tags = True
 
         expected_output = {
+            "description": "(bw)Is#3 - A phine phabricator issue .. https://phabricator.example.com/arbitrary_username/project/issues/3",
             "phabricatorurl": record["uri"],
             "phabricatortype": record["type"],
             "phabricatortitle": record["title"],

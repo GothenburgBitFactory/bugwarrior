@@ -115,6 +115,7 @@ class TestDeckIssue:
         record["annotations"] = ["@Lena - testcomment"]
 
         expected = {
+            "description": "(bw)Is# - check that nextcloud deck integration works",
             "annotations": ["@Lena - testcomment"],
             "entry": datetime(2022, 8, 17, 20, 16, 22, tzinfo=UTC),
             "due": datetime(2022, 11, 20, 23, 0, tzinfo=UTC),

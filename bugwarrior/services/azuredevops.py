@@ -219,7 +219,15 @@ class AzureDevopsService(Service):
 
     def to_taskwarrior(self, record: dict[str, Any]) -> AzureDevopsTask:
         fields = record["fields"]
+        description = build_default_description(
+            self.main_config,
+            title=record["fields"]["System.Title"],
+            url=record["_links"]["html"]["href"],
+            number=record["id"],
+            cls=record["fields"]["System.WorkItemType"].lower(),
+        )
         return AzureDevopsTask(
+            description=description,
             project=record["project"],
             priority=self.get_priority(record),
             annotations=record.get("annotations", []),
@@ -238,13 +246,4 @@ class AzureDevopsService(Service):
                 parent=record.get("ParentTitle"),
                 namespace=record["namespace"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["fields"]["System.Title"],
-            url=record["_links"]["html"]["href"],
-            number=record["id"],
-            cls=record["fields"]["System.WorkItemType"].lower(),
         )

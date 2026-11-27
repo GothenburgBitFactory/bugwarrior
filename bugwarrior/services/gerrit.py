@@ -122,7 +122,15 @@ class GerritService(Service):
         return build_annotations(self.main_config, entries, self.build_url(change))
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GerritTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["_number"],
+            cls="pull_request",
+        )
         return GerritTask(
+            description=description,
             project=record["project"],
             annotations=record["annotations"],
             priority=self.config.default_priority,
@@ -136,13 +144,4 @@ class GerritService(Service):
                 status=record.get("status", ""),
                 wip=record.get("work_in_progress", 0),
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["subject"],
-            url=record["url"],
-            number=record["_number"],
-            cls="pull_request",
         )

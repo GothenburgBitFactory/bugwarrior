@@ -241,20 +241,19 @@ class BitbucketService(Service):
                 yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BitbucketTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
+        )
         return BitbucketTask(
+            description=description,
             project=record["project"],
             priority=self.get_priority(record),
             annotations=record["annotations"],
             udas=BitbucketUdas(
                 title=record["title"], url=record["url"], id=record["id"]
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["title"],
-            url=record["url"],
-            number=record["id"],
-            cls="issue",
         )

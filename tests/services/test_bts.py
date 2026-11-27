@@ -35,6 +35,7 @@ class TestBTSService:
         record = service._record_for_bug(FakeBTSBug)
 
         expected_output = {
+            "description": "(bw)Is#810629 - ITP: bugwarrior -- Pull tickets fro .. https://bugs.debian.org/810629",
             "priority": service.PRIORITY_MAP[FakeBTSBug.severity],
             "annotations": [],
             "btsurl": "https://bugs.debian.org/" + str(FakeBTSBug.bug_num),

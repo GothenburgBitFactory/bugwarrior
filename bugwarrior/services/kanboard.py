@@ -116,7 +116,14 @@ class KanboardService(Service):
             yield self.get_task_for_record(task)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> KanboardTask:
+        description = build_default_description(
+            self.main_config,
+            title=self.get_task_title(record),
+            url=self.get_url(record),
+            number=self.get_task_id(record),
+        )
         return KanboardTask(
+            description=description,
             project=self.get_project(record),
             priority=self.get_priority(record),
             annotations=self.get_annotations(record),
@@ -131,14 +138,6 @@ class KanboardService(Service):
                 projectname=self.get_project_name(record),
                 url=self.get_url(record),
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=self.get_task_title(record),
-            url=self.get_url(record),
-            number=self.get_task_id(record),
         )
 
     def get_task_id(self, record: dict[str, Any]) -> int:

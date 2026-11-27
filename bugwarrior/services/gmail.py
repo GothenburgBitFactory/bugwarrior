@@ -183,7 +183,15 @@ class GmailService(Service):
             yield self.get_task_for_record(thread)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GmailTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
+        )
         return GmailTask(
+            description=description,
             annotations=self.get_annotations(record),
             entry=self.get_entry(record),
             tags=[
@@ -200,15 +208,6 @@ class GmailService(Service):
                 snippet=record["last_message_snippet"],
                 labels=" ".join(sorted(record["labels"])),
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["subject"],
-            url=record["url"],
-            number=record["id"],
-            cls="issue",
         )
 
     def get_annotations(self, record: dict[str, Any]) -> list[str]:

@@ -155,23 +155,21 @@ class TrelloService(Service):
         url = "https://api.trello.com" + url
         return Client.json_response(requests.get(url, params=params))
 
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        """Return the old-style verbose description from bugwarrior."""
-        return build_default_description(
-            self.main_config,
-            title=record["name"],
-            url=record["shortUrl"],
-            number=record["idShort"],
-            cls="task",
-        )
-
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(
             record, [label["name"] for label in record["labels"]]
         )
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TrelloTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["name"],
+            url=record["shortUrl"],
+            number=record["idShort"],
+            cls="task",
+        )
         return TrelloTask(
+            description=description,
             project=record["boardname"],
             due=record["due"],
             priority=self.config.default_priority,

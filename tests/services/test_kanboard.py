@@ -101,6 +101,7 @@ class TestKanboardService:
         }
 
         expected_output = {
+            "description": "(bw)Is#1 - mytitle .. http://path/to/issue",
             "project": record["project_name"],
             "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": record["annotations"],

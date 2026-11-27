@@ -34,6 +34,7 @@ class TestTaigaIssue:
 
         actual = service.to_taskwarrior(record).to_task_data()
         expected = {
+            "description": "(bw)Is#40 - this is a title .. this is a url",
             "annotations": [],
             "priority": "M",
             "project": "awesome",

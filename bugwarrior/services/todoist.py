@@ -212,7 +212,15 @@ class TodoistService(Service):
             else None
         )
 
+        description = build_default_description(
+            self.main_config,
+            title=self._unescape_content(record["content"]),
+            url=record["url"],
+            number=record["id"],
+            cls="subtask" if record["parent_id"] else "task",
+        )
         return TodoistTask(
+            description=description,
             project=record["project"],
             priority=self.get_priority(record),
             annotations=record.get("annotations", []),
@@ -239,13 +247,3 @@ class TodoistService(Service):
                 parentid=record["parent_id"],
             ),
         )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        description = build_default_description(
-            self.main_config,
-            title=self._unescape_content(record["content"]),
-            url=record["url"],
-            number=record["id"],
-            cls="subtask" if record["parent_id"] else "task",
-        )
-        return description

@@ -102,19 +102,18 @@ class TeamworkService(Service):
     def get_task_url(self, record: dict[str, Any]) -> str:
         return record["host"] + "/#/tasks/" + str(record["id"])
 
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
+    def to_taskwarrior(self, record: dict[str, Any]) -> TeamworkTask:
+        modified = record.get("last-changed-on")
+        is_open = str(record["status"]) in ["reopened", "new"]
+
+        description = build_default_description(
             self.main_config,
             title=record["content"],
             url=self.get_task_url(record),
             number=record["id"],
         )
-
-    def to_taskwarrior(self, record: dict[str, Any]) -> TeamworkTask:
-        modified = record.get("last-changed-on")
-        is_open = str(record["status"]) in ["reopened", "new"]
-
         return TeamworkTask(
+            description=description,
             project=record["project-name"],
             priority=self.get_priority(record),
             due=record.get("due-date"),

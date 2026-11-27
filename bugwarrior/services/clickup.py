@@ -111,7 +111,11 @@ class ClickupService(Service):
         else:
             project = None
 
+        description = build_default_description(
+            self.main_config, title=record["name"], url=record["url"]
+        )
         return ClickupTask(
+            description=description,
             project=project,
             priority=self.get_priority(record),
             due=self.parse_timestamp(record["due_date"]),
@@ -129,11 +133,6 @@ class ClickupService(Service):
                 space=record["space"]["id"],
                 name=record["name"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config, title=record["name"], url=record["url"]
         )
 
     @staticmethod

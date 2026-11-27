@@ -185,7 +185,15 @@ class LinearService(Service):
         def get(v: Any, k: str, default: Any = None) -> Any:
             return v.get(k, default) or default
 
+        description = build_default_description(
+            self.main_config,
+            title=record.get("title", ""),
+            url=record.get("url", ""),
+            number=record.get("identifier", ""),
+            cls="task",
+        )
         return LinearTask(
+            description=description,
             project=(
                 re.sub(
                     r"[^a-zA-Z0-9]", "_", get(get(record, "project", {}), "name", "")
@@ -215,12 +223,3 @@ class LinearService(Service):
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         labels = [label["name"] for label in record.get("labels", {}).get("nodes", [])]
         return self.get_tags_from_labels(record, labels)
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record.get("title", ""),
-            url=record.get("url", ""),
-            number=record.get("identifier", ""),
-            cls="task",
-        )

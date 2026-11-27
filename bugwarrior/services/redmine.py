@@ -160,7 +160,15 @@ class RedMineService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> RedMineTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=self.get_issue_url(record),
+            number=record["id"],
+            cls="issue",
+        )
         return RedMineTask(
+            description=description,
             project=self.get_project_name(record),
             annotations=[],
             priority=self.get_priority(record),
@@ -200,12 +208,3 @@ class RedMineService(Service):
         # to get the list of projects, and then a look up between the
         # project ID contained in record and the list of projects.
         return re.sub(r"[^a-zA-Z0-9]", "", record["project"]["name"]).lower()
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["subject"],
-            url=self.get_issue_url(record),
-            number=record["id"],
-            cls="issue",
-        )

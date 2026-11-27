@@ -53,10 +53,9 @@ v2.0
   taskwarrior tags from service labels with ``label_template``.
 - Removed the ``Issue`` class, ``Service.ISSUE_CLASS`` and
   ``Service.get_issue_for_record``. A service now maps a record itself:
-  ``to_taskwarrior``, ``get_default_description``, ``PRIORITY_MAP``,
-  ``get_priority`` and ``get_tags_from_labels`` moved from ``Issue`` to
-  ``Service``. The methods which read the record now
-  take it as their first argument.
+  ``to_taskwarrior``, ``PRIORITY_MAP``, ``get_priority`` and
+  ``get_tags_from_labels`` moved from ``Issue`` to ``Service``. The methods
+  which read the record now take it as their first argument.
 - Removed the ``extra`` argument. A service which computes data that is not
   part of the record adds it to the record before calling
   ``get_task_for_record``.
@@ -64,3 +63,5 @@ v2.0
   service classes into module-level functions of ``bugwarrior.services``. Both
   take the general configuration as their first argument, so a service calls
   ``build_annotations(self.main_config, annotations, url)``.
+- Removed ``Issue.get_default_description``. ``to_taskwarrior`` sets the
+  ``description`` of the task itself, usually with ``build_default_description``.

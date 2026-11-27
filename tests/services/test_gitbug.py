@@ -41,6 +41,7 @@ class TestGitBugIssue:
 
     def test_to_taskwarrior(self, service, record):
         expected = {
+            "description": "(bw)Bug# - Some Issue",
             "annotations": [],
             "entry": datetime(
                 2022, 5, 5, 23, 6, 52, tzinfo=timezone(timedelta(seconds=-14400))

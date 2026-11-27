@@ -268,7 +268,15 @@ class BugzillaService(Service):
                     return _ensure_datetime(h["when"]).isoformat()
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BugzillaTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["summary"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
+        )
         return BugzillaTask(
+            description=description,
             project=record["component"],
             priority=self.get_priority(record),
             annotations=record.get("annotations", []),
@@ -282,15 +290,6 @@ class BugzillaService(Service):
                 needinfo=record.get("needinfo_since"),
                 assignedon=record.get("assigned_on"),
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["summary"],
-            url=record["url"],
-            number=record["id"],
-            cls="issue",
         )
 
 

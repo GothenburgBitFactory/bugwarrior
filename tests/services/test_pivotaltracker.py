@@ -250,6 +250,7 @@ class TestPivotalTrackerIssue:
 
     def test_to_taskwarrior(self, service):
         expected_output = {
+            "description": "(bw)Story#561 - Tractor beam loses power intermitte .. http://localhost/story/show/561",
             "annotations": COMPUTED["annotations"],
             "pivotalclosed": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
             "pivotalcreated": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),

@@ -293,7 +293,15 @@ class JiraService(Service):
             yield self.get_task_for_record(case.raw)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> JiraTask:
+        description = build_default_description(
+            self.main_config,
+            title=self.get_summary(record),
+            url=self.get_url(record),
+            number=self.get_number(record),
+            cls="issue",
+        )
         return JiraTask(
+            description=description,
             project=self.get_project(record),
             priority=self.get_priority(record),
             annotations=self.get_annotations(record),
@@ -401,15 +409,6 @@ class JiraService(Service):
         # priority.name format: "1 - Critical"
         map_key = value.strip().split()[-1]
         return self.PRIORITY_MAP.get(map_key, self.config.default_priority)
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=self.get_summary(record),
-            url=self.get_url(record),
-            number=self.get_number(record),
-            cls="issue",
-        )
 
     def get_fix_version(self, record: dict[str, Any]) -> str | None:
         try:

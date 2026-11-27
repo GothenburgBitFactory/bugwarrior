@@ -147,7 +147,15 @@ class TracService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TracTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["summary"],
+            url=record["url"],
+            number=record["number"] if "number" in record else record["id"],
+            cls="issue",
+        )
         return TracTask(
+            description=description,
             project=record["project_name"],
             priority=self.get_priority(record),
             annotations=record["annotations"],
@@ -157,20 +165,6 @@ class TracService(Service):
                 number=record["number"],
                 component=record["component"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        if "number" in record:
-            number = record["number"]
-        else:
-            number = record["id"]
-
-        return build_default_description(
-            self.main_config,
-            title=record["summary"],
-            url=record["url"],
-            number=number,
-            cls="issue",
         )
 
     def get_priority(self, record: dict[str, Any]) -> config.Priority:

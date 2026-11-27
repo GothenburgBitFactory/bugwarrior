@@ -37,6 +37,7 @@ class TestBitbucketIssue:
 
     def test_to_taskwarrior(self, service, record):
         expected_output = {
+            "description": "(bw)Is#100 - Some Title .. http://hello-there.com/",
             "project": record["project"],
             "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": record["annotations"],

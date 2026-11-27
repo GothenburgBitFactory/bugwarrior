@@ -160,7 +160,15 @@ class BTSService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BTSTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["number"],
+            cls="issue",
+        )
         return BTSTask(
+            description=description,
             priority=self.get_priority(record),
             annotations=record.get("annotations", []),
             udas=BTSUdas(
@@ -172,15 +180,6 @@ class BTSService(Service):
                 forwarded=record["forwarded"],
                 status=record["status"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["subject"],
-            url=record["url"],
-            number=record["number"],
-            cls="issue",
         )
 
     def get_priority(self, record: dict[str, Any]) -> config.Priority:

@@ -134,7 +134,15 @@ class TaigaService(Service):
         )
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TaigaTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["ref"],
+            cls="issue",
+        )
         return TaigaTask(
+            description=description,
             project=record["project_slug"],
             annotations=record["annotations"],
             priority=self.config.default_priority,
@@ -147,12 +155,3 @@ class TaigaService(Service):
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return [x if isinstance(x, str) else x[0] for x in record["tags"]]
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["subject"],
-            url=record["url"],
-            number=record["ref"],
-            cls="issue",
-        )

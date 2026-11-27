@@ -177,6 +177,7 @@ class TestAzureDevopsService:
         record["namespace"] = "test_organization\\test_project"
 
         expected = {
+            "description": "(bw)Impediment#1 - Example Title .. https://dev.azure.com/test_organization/c2957126-cdef-4f9a-bcc8-09323d1b7095/_workitems/edit/1",
             "adotitle": record["fields"]["System.Title"],
             "adodescription": striphtml(record["fields"]["System.Description"]),
             "adoid": record["id"],

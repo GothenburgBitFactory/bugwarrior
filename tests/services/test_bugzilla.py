@@ -113,6 +113,7 @@ class TestBugzillaService:
         record["annotations"] = ["Two"]
 
         expected_output = {
+            "description": "(bw)Is#1234567 - This is the issue summary .. http://path/to/issue/",
             "project": record["component"],
             "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": record["annotations"],

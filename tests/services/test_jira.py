@@ -131,6 +131,7 @@ class TestJiraIssue:
         record["body"] = "issue body"
 
         expected_output = {
+            "description": "(bw)Is#10 - lkjaldsfjaldf .. http://one",
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
             "annotations": record["annotations"],
@@ -169,6 +170,7 @@ class TestJiraIssue:
         record["annotations"] = ["an annotation"]
 
         expected_output = {
+            "description": "(bw)Is#10 - lkjaldsfjaldf .. http://one",
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
             "annotations": record["annotations"],

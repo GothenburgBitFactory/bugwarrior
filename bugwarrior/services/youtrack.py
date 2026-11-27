@@ -141,7 +141,15 @@ class YoutrackService(Service):
 
     def to_taskwarrior(self, record: dict[str, Any]) -> YoutrackTask:
         number = self.get_number_in_project(record)
+        description = build_default_description(
+            self.main_config,
+            title=self.get_issue_summary(record) or "",
+            url=self.get_issue_url(record),
+            number=self.get_issue(record),
+            cls="issue",
+        )
         return YoutrackTask(
+            description=description,
             project=self.get_project(record),
             priority=self.get_priority(record),
             tags=self.get_tags(record),
@@ -174,15 +182,6 @@ class YoutrackService(Service):
 
     def get_number_in_project(self, record: dict[str, Any]) -> int | None:
         return record.get("numberInProject")
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=self.get_issue_summary(record) or "",
-            url=self.get_issue_url(record),
-            number=self.get_issue(record),
-            cls="issue",
-        )
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(

@@ -319,7 +319,15 @@ class LogseqService(Service):
         wait_date = min(
             [d for d in [scheduled_date, deadline_date, self.SOMEDAY] if d is not None]
         )
+        description = build_default_description(
+            self.main_config,
+            title=self.get_formatted_title(record),
+            url=self.get_url(record) if self.config.inline_links else "",
+            number=record["id"],
+            cls="task",
+        )
         return LogseqTask(
+            description=description,
             project=record["graph"],
             priority=self.get_priority(record),
             annotations=annotations,
@@ -340,13 +348,4 @@ class LogseqService(Service):
                 deadline=deadline_date,
                 page=record["page_title"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=self.get_formatted_title(record),
-            url=self.get_url(record) if self.config.inline_links else "",
-            number=record["id"],
-            cls="task",
         )

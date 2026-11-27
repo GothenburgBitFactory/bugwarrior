@@ -43,7 +43,14 @@ class DumbService(services.Service):
 
     def to_taskwarrior(self, record):
         udas_model = self.TASK_SCHEMA.get_udas_model()
+        description = services.build_default_description(
+            self.main_config,
+            title=record.get("title", ""),
+            url=record.get("url", ""),
+            number=record.get("number", ""),
+        )
         return self.TASK_SCHEMA(
+            description=description,
             project=record.get("project"),
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -51,14 +58,6 @@ class DumbService(services.Service):
             udas=udas_model.model_validate(
                 {"url": record.get("url", ""), "type": record.get("type", "issue")}
             ),
-        )
-
-    def get_default_description(self, record):
-        return services.build_default_description(
-            self.main_config,
-            title=record.get("title", ""),
-            url=record.get("url", ""),
-            number=record.get("number", ""),
         )
 
 

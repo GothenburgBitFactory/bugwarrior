@@ -91,6 +91,7 @@ class TestLogseqIssue:
 
     def test_to_taskwarrior(self, service, record, added_fields):
         expected = {
+            "description": "(bw)#7146 - Do something http://example.com/pag .. logseq://graph/Test?block-id=66699a83-3ee0-4edc-81c6-a24c9b80bec6",
             "annotations": [],
             "due": datetime.datetime(year=2025, month=7, day=31),
             "scheduled": datetime.datetime(year=2025, month=7, day=1),

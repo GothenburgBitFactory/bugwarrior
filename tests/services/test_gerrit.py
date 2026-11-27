@@ -69,6 +69,7 @@ class TestGerritIssue:
     def test_to_taskwarrior(self, service, record, computed):
         actual = service.to_taskwarrior(record | computed).to_task_data()
         expected = {
+            "description": "(bw)PR#1 - this is a title .. https://one.com/#/c/1/",
             "annotations": [],
             "priority": "M",
             "project": "nova",

@@ -54,7 +54,7 @@ class TestTrelloIssue:
         expected_desc = (
             "(bw)#42 - So long, and thanks for all the .. https://trello.com/c/AAaaBBbb"
         )
-        assert expected_desc == service.get_default_description(record)
+        assert expected_desc == service.to_taskwarrior(record).description
 
     def test_to_taskwarrior__project(self, service, record):
         """By default, the project is the board name"""

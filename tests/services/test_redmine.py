@@ -80,6 +80,7 @@ class TestRedmineIssue:
         arbitrary_url = "http://lkjlj.com"
 
         expected_output = {
+            "description": "(bw)Is#363901 - Biscuits .. http://lkjlj.com",
             "annotations": [],
             "project": service.get_project_name(record),
             "priority": "H",

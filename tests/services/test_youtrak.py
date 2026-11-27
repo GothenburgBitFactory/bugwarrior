@@ -76,6 +76,7 @@ class TestYoutrackIssue:
         service.import_tags = True
 
         expected_output = {
+            "description": "(bw)Is#TEST-1 - Hello World .. https://youtrack.example.com:443/issue/TEST-1",
             "project": "TEST",
             "priority": service.config.default_priority,
             "tags": ["bug", "new_feature"],

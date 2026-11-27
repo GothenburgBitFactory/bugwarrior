@@ -139,6 +139,7 @@ class TestGmailIssue:
     def test_to_taskwarrior(self, service, record):
         record.update(gmail.thread_extras(record, service.get_labels()))
         expected = {
+            "description": "(bw)Is#1234 - Regarding Bugwarrior .. https://mail.google.com/mail/u/0/#all/1234",
             "annotations": [],
             "entry": datetime(2019, 1, 5, 21, 7, 47, tzinfo=UTC),
             "gmailthreadid": "1234",

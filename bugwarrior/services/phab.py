@@ -225,7 +225,15 @@ class PhabricatorService(Service):
         yield from self.revisions()
 
     def to_taskwarrior(self, record: dict[str, Any]) -> PhabricatorTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["uri"],
+            number=record["uri"].split("/")[-1],
+            cls=record["type"],
+        )
         return PhabricatorTask(
+            description=description,
             project=record["project"],
             priority=self.priority(record),
             annotations=record.get("annotations", []),
@@ -235,15 +243,6 @@ class PhabricatorService(Service):
                 type=record["type"],
                 id=record["uri"].split("/")[-1],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config,
-            title=record["title"],
-            url=record["uri"],
-            number=record["uri"].split("/")[-1],
-            cls=record["type"],
         )
 
     def priority(self, record: dict[str, Any]) -> config.Priority:

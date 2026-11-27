@@ -58,6 +58,7 @@ class TestTracIssue:
         record["annotations"] = ["alpha", "beta"]
         record["project_name"] = "some project"
         expected_output = {
+            "description": "(bw)Is#204 - Some Summary .. http://some/url.com/",
             "project": record["project_name"],
             "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": record["annotations"],

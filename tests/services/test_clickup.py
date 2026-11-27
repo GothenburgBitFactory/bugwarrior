@@ -177,6 +177,7 @@ class TestClickupService:
 class TestClickupIssue:
     def test_to_taskwarrior(self, service, record):
         expected_output = {
+            "description": "(bw)Is# - My task .. https://app.clickup.com/t/86adrdd2j",
             "project": None,
             "priority": "M",
             "due": None,

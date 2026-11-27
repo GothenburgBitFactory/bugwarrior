@@ -202,15 +202,6 @@ class Service(abc.ABC):
         """
         raise NotImplementedError()
 
-    @abc.abstractmethod
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        """Return a default description for the task of this record.
-
-        You should probably use the build_default_description function to
-        achieve this.
-        """
-        raise NotImplementedError()
-
     def render_tags_from_labels(
         self, record: dict[str, Any], labels: list[str]
     ) -> list[str]:
@@ -302,7 +293,6 @@ class Service(abc.ABC):
         :param `record`: Foreign record.
         """
         task = self.to_taskwarrior(record)
-        task.description = self.get_default_description(record)
         self._apply_templates(task)
         return task
 

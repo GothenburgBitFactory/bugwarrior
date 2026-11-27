@@ -156,7 +156,11 @@ class GitBugService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GitBugTask:
+        description = build_default_description(
+            self.main_config, title=record["title"], cls="bug"
+        )
         return GitBugTask(
+            description=description,
             project=self.config.target,
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -173,9 +177,4 @@ class GitBugService(Service):
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(
             record, [label["name"] for label in record["labels"]]
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return build_default_description(
-            self.main_config, title=record["title"], cls="bug"
         )
