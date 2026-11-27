@@ -9,7 +9,7 @@ from pydantic import Field, field_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import Client, Service, build_default_description
 from bugwarrior.task import Date, Duration, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -202,7 +202,8 @@ class RedMineService(Service):
         return re.sub(r"[^a-zA-Z0-9]", "", record["project"]["name"]).lower()
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["subject"],
             url=self.get_issue_url(record),
             number=record["id"],

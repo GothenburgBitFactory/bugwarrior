@@ -7,7 +7,12 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -78,7 +83,7 @@ class TeamworkService(Service):
                 )
                 text = comment["body"]
                 comment_list.append((author, text))
-            return self.build_annotations(comment_list, None)
+            return build_annotations(self.main_config, comment_list, None)
         return []
 
     def issues(self) -> Iterator[Task]:
@@ -98,8 +103,11 @@ class TeamworkService(Service):
         return record["host"] + "/#/tasks/" + str(record["id"])
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["content"], url=self.get_task_url(record), number=record["id"]
+        return build_default_description(
+            self.main_config,
+            title=record["content"],
+            url=self.get_task_url(record),
+            number=record["id"],
         )
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TeamworkTask:

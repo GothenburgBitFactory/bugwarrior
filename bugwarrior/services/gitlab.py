@@ -10,7 +10,12 @@ import requests
 import urllib3
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -467,7 +472,7 @@ class GitlabService(Service):
             notes = self.gitlab_client.get_notes(repo["id"], issue_type, issue["iid"])
             annotations = ((n["author"]["username"], n["body"]) for n in notes)
 
-        return self.build_annotations(annotations, url)
+        return build_annotations(self.main_config, annotations, url)
 
     def include_todo(
         self, repos: list[dict[str, Any]]
@@ -706,7 +711,8 @@ class GitlabService(Service):
         return self.get_tags_from_labels(record, record.get("labels", []))
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=self.get_title(record),
             url=record["issue_url"],
             number=record.get("iid", ""),

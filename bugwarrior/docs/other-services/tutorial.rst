@@ -60,7 +60,12 @@ Fire up your favorite editor and import the base classes and whatever library yo
   import requests
 
   from bugwarrior import config
-  from bugwarrior.services import Service, Client
+  from bugwarrior.services import (
+      Client,
+      Service,
+      build_annotations,
+      build_default_description,
+  )
   from bugwarrior.task import Numeric, String, Task, Udas
 
   log = logging.getLogger(__name__)
@@ -184,7 +189,8 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
                       comment['author']['name'],
                       comment['message']
                   ) for comment in comments['nodes'])
-                  issue['annotations'] = self.build_annotations(annotations)
+                  issue['annotations'] = build_annotations(
+                      self.main_config, annotations)
 
               yield self.get_task_for_record(issue)
 
@@ -208,7 +214,8 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
               record, [label['name'] for label in record['labels']])
 
       def get_default_description(self, record):
-          return self.build_default_description(title=record['title'], cls='bug')
+          return build_default_description(
+              self.main_config, title=record['title'], cls='bug')
 
 Here we see three required class attributes and three required methods.
 
@@ -218,7 +225,7 @@ The ``issues`` method is a generator which passes each record fetched from the s
 
 The ``to_taskwarrior`` method must return an instance of your ``Task`` subclass, populated from the record. Date fields accept the service's raw date strings, which are parsed and given a timezone for you. This mapping provides a consistent API across services, which enables bugwarrior to synchronize arbitrary tasks without knowing anything about the service they come from.
 
-The ``get_default_description`` method must return a string representation of the task using the ``build_default_description`` method, which takes the following keyword arguments, all optional:
+The ``get_default_description`` method must return a string representation of the task using the ``build_default_description`` function. It takes ``self.main_config`` and the following keyword arguments, all optional:
 
 - title
 - url

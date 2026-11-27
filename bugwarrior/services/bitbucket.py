@@ -8,7 +8,12 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -142,7 +147,8 @@ class BitbucketService(Service):
         response = self.get_collection(
             f"/repositories/{tag}/pullrequests/{issue['id']}/comments"
         )
-        return self.build_annotations(
+        return build_annotations(
+            self.main_config,
             (
                 (comment["user"]["username"], comment["content"]["raw"])
                 for comment in response
@@ -245,6 +251,10 @@ class BitbucketService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["title"], url=record["url"], number=record["id"], cls="issue"
+        return build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
         )

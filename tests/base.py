@@ -54,7 +54,8 @@ class DumbService(services.Service):
         )
 
     def get_default_description(self, record):
-        return self.build_default_description(
+        return services.build_default_description(
+            self.main_config,
             title=record.get("title", ""),
             url=record.get("url", ""),
             number=record.get("number", ""),

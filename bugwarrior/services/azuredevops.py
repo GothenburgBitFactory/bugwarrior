@@ -10,7 +10,12 @@ from pydantic import BeforeValidator, Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -193,7 +198,7 @@ class AzureDevopsService(Service):
                         name = comment["modifiedBy"]["displayName"]
                     text = format_item(comment["text"]) or ""
                     annotations.append((name, text))
-        return self.build_annotations(annotations, url)
+        return build_annotations(self.main_config, annotations, url)
 
     def issues(self) -> Iterator[Task]:
         issue_ids = self.get_query()
@@ -236,7 +241,8 @@ class AzureDevopsService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["fields"]["System.Title"],
             url=record["_links"]["html"]["href"],
             number=record["id"],

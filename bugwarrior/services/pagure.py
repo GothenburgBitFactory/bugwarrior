@@ -8,7 +8,7 @@ from pydantic import AliasChoices, Field, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -111,8 +111,10 @@ class PagureService(Service):
 
     def annotations(self, issue: dict[str, Any]) -> list[str]:
         url = issue["html_url"]
-        return self.build_annotations(
-            ((c["user"]["name"], c["comment"]) for c in issue["comments"]), url
+        return build_annotations(
+            self.main_config,
+            ((c["user"]["name"], c["comment"]) for c in issue["comments"]),
+            url,
         )
 
     def get_owner(self, issue: tuple[str, dict[str, Any]]) -> str | None:
@@ -201,7 +203,8 @@ class PagureService(Service):
         return self.get_tags_from_labels(record, record.get("tags", []))
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["title"],
             url=record["html_url"],
             number=record["id"],

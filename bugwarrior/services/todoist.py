@@ -10,7 +10,12 @@ from todoist_api_python.api import TodoistAPI
 from todoist_api_python.models import Task as ApiTask
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Date, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -135,7 +140,8 @@ class TodoistService(Service):
             if self.main_config.annotation_comments
             else []
         )
-        return self.build_annotations(
+        return build_annotations(
+            self.main_config,
             [
                 (user_index.get(comment.poster_id) or "", comment.content)
                 for comment in comments
@@ -235,7 +241,8 @@ class TodoistService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        description = self.build_default_description(
+        description = build_default_description(
+            self.main_config,
             title=self._unescape_content(record["content"]),
             url=record["url"],
             number=record["id"],

@@ -10,7 +10,12 @@ import requests
 
 from bugwarrior import config
 from bugwarrior.config import Priority
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -101,7 +106,7 @@ class BTSService(Service):
         return Client.json_response(resp)
 
     def annotations(self, issue: dict[str, Any]) -> list[str]:
-        return self.build_annotations([], issue["url"])
+        return build_annotations(self.main_config, [], issue["url"])
 
     def issues(self) -> Iterator[Task]:
         # Initialise empty list of bug numbers
@@ -170,7 +175,8 @@ class BTSService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["subject"],
             url=record["url"],
             number=record["number"],

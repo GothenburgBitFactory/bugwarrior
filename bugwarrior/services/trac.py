@@ -11,7 +11,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -88,7 +88,7 @@ class TracService(Service):
             if field == "comment":
                 annotations.append((author, newvalue))
 
-        return self.build_annotations(annotations, issue["url"])
+        return build_annotations(self.main_config, annotations, issue["url"])
 
     def get_owner(self, issue: tuple[str, dict[str, Any]]) -> str | None:
         return issue[1].get("owner", None) or None
@@ -165,8 +165,12 @@ class TracService(Service):
         else:
             number = record["id"]
 
-        return self.build_default_description(
-            title=record["summary"], url=record["url"], number=number, cls="issue"
+        return build_default_description(
+            self.main_config,
+            title=record["summary"],
+            url=record["url"],
+            number=number,
+            cls="issue",
         )
 
     def get_priority(self, record: dict[str, Any]) -> config.Priority:

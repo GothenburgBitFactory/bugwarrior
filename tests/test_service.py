@@ -48,8 +48,8 @@ class TestService:
     def test_build_annotations_default(self):
         service = get_mock_service(DumbService)
 
-        annotations = service.build_annotations(
-            (("some_author", LONG_MESSAGE),), "example.com"
+        annotations = services.build_annotations(
+            service.main_config, (("some_author", LONG_MESSAGE),), "example.com"
         )
         assert annotations == [
             "@some_author - Some message that is over 100 characters. Thi..."
@@ -60,8 +60,8 @@ class TestService:
             DumbService, general_overrides={"annotation_length": "20"}
         )
 
-        annotations = service.build_annotations(
-            (("some_author", LONG_MESSAGE),), "example.com"
+        annotations = services.build_annotations(
+            service.main_config, (("some_author", LONG_MESSAGE),), "example.com"
         )
         assert annotations == ["@some_author - Some message that is..."]
 
@@ -70,8 +70,8 @@ class TestService:
             DumbService, general_overrides={"annotation_length": None}
         )
 
-        annotations = service.build_annotations(
-            (("some_author", LONG_MESSAGE),), "example.com"
+        annotations = services.build_annotations(
+            service.main_config, (("some_author", LONG_MESSAGE),), "example.com"
         )
         assert annotations == [f"@some_author - {LONG_MESSAGE}"]
 
@@ -98,19 +98,25 @@ class TestDefaultDescription:
     def test_build_default_description_default(self):
         service = make_service()
 
-        description = service.build_default_description(LONG_MESSAGE)
+        description = services.build_default_description(
+            service.main_config, LONG_MESSAGE
+        )
         assert description == "(bw)Is# - Some message that is over 100 chara"
 
     def test_build_default_description_limited(self):
         service = make_service(general_overrides={"description_length": "20"})
 
-        description = service.build_default_description(LONG_MESSAGE)
+        description = services.build_default_description(
+            service.main_config, LONG_MESSAGE
+        )
         assert description == "(bw)Is# - Some message that is"
 
     def test_build_default_description_limitless(self):
         service = make_service(general_overrides={"description_length": None})
 
-        description = service.build_default_description(LONG_MESSAGE)
+        description = services.build_default_description(
+            service.main_config, LONG_MESSAGE
+        )
         assert description == f"(bw)Is# - {LONG_MESSAGE}"
 
     def test_get_tags_from_labels_normalization(self):

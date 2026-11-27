@@ -14,7 +14,7 @@ import requests
 import urllib3
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import Client, Service, build_default_description
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -176,7 +176,8 @@ class YoutrackService(Service):
         return record.get("numberInProject")
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=self.get_issue_summary(record) or "",
             url=self.get_issue_url(record),
             number=self.get_issue(record),

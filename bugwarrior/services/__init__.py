@@ -73,6 +73,74 @@ def get_processed_url(main_config: schema.MainSectionConfig, url: str) -> str:
     return url
 
 
+def build_default_description(
+    main_config: schema.MainSectionConfig,
+    title: str = "",
+    url: str = "",
+    number: str | int = "",
+    cls: str = "issue",
+) -> str:
+    """Return a default description, respecting configuration options.
+
+    :param `title`: Short description of the task.
+    :param `url`: URL to the task on the service.
+    :param `number`: Number associated with the task on the service.
+    :param `cls`: The abbreviated type of task this is. Preferred options
+        are ('issue', 'pull_request', 'merge_request', 'todo', 'task',
+        'subtask').
+    """
+    cls_markup = {
+        "issue": "Is",
+        "pull_request": "PR",
+        "merge_request": "MR",
+        "todo": "",
+        "task": "",
+        "subtask": "Subtask #",
+    }
+    url_separator = " .. "
+    url = get_processed_url(main_config, url) if main_config.inline_links else ""
+    desc_len = main_config.description_length
+    return "(bw){}#{} - {}{}{}".format(
+        cls_markup.get(cls, cls.title()),
+        number,
+        title[:desc_len] if desc_len else title,
+        url_separator if url else "",
+        url,
+    )
+
+
+def build_annotations(
+    main_config: schema.MainSectionConfig,
+    annotations: Iterable[tuple[str, str]],
+    url: str | None = None,
+) -> list[str]:
+    """Format annotations, respecting configuration values.
+
+    :param `annotations`: Comments from service.
+    :param `url`: Url to prepend to the annotations.
+    """
+    final = []
+    if url and main_config.annotation_links:
+        final.append(get_processed_url(main_config, url))
+    if main_config.annotation_comments:
+        for author, message in annotations:
+            message = message.strip()
+            if not message or not author:
+                continue
+
+            if not main_config.annotation_newlines:
+                message = message.replace("\n", "").replace("\r", "")
+
+            annotation_length = main_config.annotation_length
+            if annotation_length:
+                message = "{}{}".format(
+                    message[:annotation_length],
+                    "..." if len(message) > annotation_length else "",
+                )
+            final.append(f"@{author} - {message}")
+    return final
+
+
 class Service(abc.ABC):
     """Base class for fetching issues from a service and mapping them to tasks.
 
@@ -138,8 +206,8 @@ class Service(abc.ABC):
     def get_default_description(self, record: dict[str, Any]) -> str:
         """Return a default description for the task of this record.
 
-        You should probably use :meth:`build_default_description` to achieve
-        this.
+        You should probably use the build_default_description function to
+        achieve this.
         """
         raise NotImplementedError()
 
@@ -198,70 +266,6 @@ class Service(abc.ABC):
         return self.PRIORITY_MAP.get(
             record.get("priority"), self.config.default_priority
         )
-
-    def build_default_description(
-        self, title: str = "", url: str = "", number: str | int = "", cls: str = "issue"
-    ) -> str:
-        """Return a default description, respecting configuration options.
-
-        :param `title`: Short description of the task.
-        :param `url`: URL to the task on the service.
-        :param `number`: Number associated with the task on the service.
-        :param `cls`: The abbreviated type of task this is. Preferred options
-            are ('issue', 'pull_request', 'merge_request', 'todo', 'task',
-            'subtask').
-        """
-        cls_markup = {
-            "issue": "Is",
-            "pull_request": "PR",
-            "merge_request": "MR",
-            "todo": "",
-            "task": "",
-            "subtask": "Subtask #",
-        }
-        url_separator = " .. "
-        url = (
-            get_processed_url(self.main_config, url)
-            if self.main_config.inline_links
-            else ""
-        )
-        desc_len = self.main_config.description_length
-        return "(bw){}#{} - {}{}{}".format(
-            cls_markup.get(cls, cls.title()),
-            number,
-            title[:desc_len] if desc_len else title,
-            url_separator if url else "",
-            url,
-        )
-
-    def build_annotations(
-        self, annotations: Iterable[tuple[str, str]], url: str | None = None
-    ) -> list[str]:
-        """Format annotations, respecting configuration values.
-
-        :param `annotations`: Comments from service.
-        :param `url`: Url to prepend to the annotations.
-        """
-        final = []
-        if url and self.main_config.annotation_links:
-            final.append(get_processed_url(self.main_config, url))
-        if self.main_config.annotation_comments:
-            for author, message in annotations:
-                message = message.strip()
-                if not message or not author:
-                    continue
-
-                if not self.main_config.annotation_newlines:
-                    message = message.replace("\n", "").replace("\r", "")
-
-                annotation_length = self.main_config.annotation_length
-                if annotation_length:
-                    message = "{}{}".format(
-                        message[:annotation_length],
-                        "..." if len(message) > annotation_length else "",
-                    )
-                final.append(f"@{author} - {message}")
-        return final
 
     def _apply_templates(self, task: "Task") -> None:
         """Render the user's field and tag templates onto a mapped task.
@@ -332,4 +336,4 @@ class Client:
 
 
 # NOTE: __all__ determines the stable, public API.
-__all__ = ["Client", "Service"]
+__all__ = ["Client", "Service", "build_annotations", "build_default_description"]

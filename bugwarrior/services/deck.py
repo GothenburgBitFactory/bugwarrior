@@ -8,7 +8,12 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -137,8 +142,9 @@ class NextcloudDeckService(Service):
             if self.main_config.annotation_comments
             else []
         )
-        return self.build_annotations(
-            (comment["actorDisplayName"], comment["message"]) for comment in comments
+        return build_annotations(
+            self.main_config,
+            ((comment["actorDisplayName"], comment["message"]) for comment in comments),
         )
 
     def issues(self) -> Iterator[Task]:
@@ -184,4 +190,4 @@ class NextcloudDeckService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(title=record["title"])
+        return build_default_description(self.main_config, title=record["title"])

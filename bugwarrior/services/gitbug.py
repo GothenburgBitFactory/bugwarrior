@@ -10,7 +10,12 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -146,7 +151,7 @@ class GitBugService(Service):
                     (comment["author"]["name"], comment["message"])
                     for comment in comments["nodes"]
                 )
-                issue["annotations"] = self.build_annotations(annotations)
+                issue["annotations"] = build_annotations(self.main_config, annotations)
 
             yield self.get_task_for_record(issue)
 
@@ -171,4 +176,6 @@ class GitBugService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(title=record["title"], cls="bug")
+        return build_default_description(
+            self.main_config, title=record["title"], cls="bug"
+        )

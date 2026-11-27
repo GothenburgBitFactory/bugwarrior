@@ -7,7 +7,13 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import CACHE_REGION as cache, Client, Service
+from bugwarrior.services import (
+    CACHE_REGION as cache,
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -117,7 +123,8 @@ class TaigaService(Service):
         url = f"{self.config.base_uri}/api/v1/history/{task_type}/{task['id']}"
         response = self.session.get(url)
         history = response.json()
-        return self.build_annotations(
+        return build_annotations(
+            self.main_config,
             (
                 (item["user"]["username"], item["comment"])
                 for item in history
@@ -142,7 +149,8 @@ class TaigaService(Service):
         return [x if isinstance(x, str) else x[0] for x in record["tags"]]
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["subject"],
             url=record["url"],
             number=record["ref"],

@@ -18,7 +18,7 @@ import googleapiclient.discovery
 from pydantic import Field
 
 from bugwarrior import config
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -169,8 +169,10 @@ class GmailService(Service):
         return threads
 
     def annotations(self, record: dict[str, Any]) -> list[str]:
-        return self.build_annotations(
-            [(record["last_sender_name"], record["subject"])], record["url"]
+        return build_annotations(
+            self.main_config,
+            [(record["last_sender_name"], record["subject"])],
+            record["url"],
         )
 
     def issues(self) -> Iterator[Task]:
@@ -201,8 +203,12 @@ class GmailService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["subject"], url=record["url"], number=record["id"], cls="issue"
+        return build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
         )
 
     def get_annotations(self, record: dict[str, Any]) -> list[str]:

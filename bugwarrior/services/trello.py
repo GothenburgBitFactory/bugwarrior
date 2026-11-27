@@ -14,7 +14,12 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 
@@ -73,7 +78,8 @@ class TrelloService(Service):
         """A wrapper around get_comments that build the taskwarrior
         annotations."""
         comments = self.get_comments(card_json["id"])
-        annotations = self.build_annotations(
+        annotations = build_annotations(
+            self.main_config,
             ((c["memberCreator"]["username"], c["data"]["text"]) for c in comments),
             card_json["shortUrl"],
         )
@@ -151,7 +157,8 @@ class TrelloService(Service):
 
     def get_default_description(self, record: dict[str, Any]) -> str:
         """Return the old-style verbose description from bugwarrior."""
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["name"],
             url=record["shortUrl"],
             number=record["idShort"],

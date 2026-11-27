@@ -8,7 +8,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import Client, Service, build_default_description
 from bugwarrior.task import Date, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -132,7 +132,9 @@ class ClickupService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(title=record["name"], url=record["url"])
+        return build_default_description(
+            self.main_config, title=record["name"], url=record["url"]
+        )
 
     @staticmethod
     def parse_timestamp(milliseconds_unix: str | None) -> datetime.datetime | None:

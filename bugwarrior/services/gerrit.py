@@ -9,7 +9,7 @@ import requests
 import requests.auth
 
 from bugwarrior import config
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -119,7 +119,7 @@ class GerritService(Service):
             )
             entries.append((username, message))
 
-        return self.build_annotations(entries, self.build_url(change))
+        return build_annotations(self.main_config, entries, self.build_url(change))
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GerritTask:
         return GerritTask(
@@ -139,7 +139,8 @@ class GerritService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["subject"],
             url=record["url"],
             number=record["_number"],

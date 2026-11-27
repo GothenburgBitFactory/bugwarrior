@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import Client, Service, build_default_description
 from bugwarrior.task import Date, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -217,7 +217,8 @@ class LinearService(Service):
         return self.get_tags_from_labels(record, labels)
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record.get("title", ""),
             url=record.get("url", ""),
             number=record.get("identifier", ""),

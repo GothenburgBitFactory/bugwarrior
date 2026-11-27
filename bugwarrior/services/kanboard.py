@@ -10,7 +10,7 @@ from kanboard import Client
 from pydantic import Field, computed_field
 
 from bugwarrior import config
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -79,8 +79,8 @@ class KanboardService(Service):
         comments = []
         if int(task.get("nb_comments", 0)):
             comments = self.client.get_all_comments(task_id=task["id"])
-        return self.build_annotations(
-            ((c["name"], c["comment"]) for c in comments), url
+        return build_annotations(
+            self.main_config, ((c["name"], c["comment"]) for c in comments), url
         )
 
     def issues(self) -> Iterator[Task]:
@@ -134,7 +134,8 @@ class KanboardService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=self.get_task_title(record),
             url=self.get_url(record),
             number=self.get_task_id(record),

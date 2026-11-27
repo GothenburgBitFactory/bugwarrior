@@ -13,7 +13,7 @@ from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 from requests.cookies import RequestsCookieJar
 
 from bugwarrior import config
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -272,8 +272,10 @@ class JiraService(Service):
 
     def annotations(self, issue: Any, url: str) -> list[str]:
         comments = self.jira.comments(issue.key) or []
-        return self.build_annotations(
-            ((comment.author.displayName, comment.body) for comment in comments), url
+        return build_annotations(
+            self.main_config,
+            ((comment.author.displayName, comment.body) for comment in comments),
+            url,
         )
 
     def issues(self) -> Iterator[Task]:
@@ -401,7 +403,8 @@ class JiraService(Service):
         return self.PRIORITY_MAP.get(map_key, self.config.default_priority)
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=self.get_summary(record),
             url=self.get_url(record),
             number=self.get_number(record),

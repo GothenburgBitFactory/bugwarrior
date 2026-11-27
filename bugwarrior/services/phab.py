@@ -8,7 +8,7 @@ import pydantic
 from pydantic import Field
 
 from bugwarrior import config
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_default_description
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -238,7 +238,8 @@ class PhabricatorService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=record["title"],
             url=record["uri"],
             number=record["uri"].split("/")[-1],

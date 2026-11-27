@@ -10,7 +10,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Service
+from bugwarrior.services import Client, Service, build_default_description
 from bugwarrior.task import Date, Status, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -343,7 +343,8 @@ class LogseqService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
+        return build_default_description(
+            self.main_config,
             title=self.get_formatted_title(record),
             url=self.get_url(record) if self.config.inline_links else "",
             number=record["id"],

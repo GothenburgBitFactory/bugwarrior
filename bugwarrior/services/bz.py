@@ -13,7 +13,7 @@ from pydantic import BeforeValidator, Field
 
 from bugwarrior import config
 from bugwarrior.config.schema import StrippedTrailingSlashUrl
-from bugwarrior.services import Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -152,8 +152,10 @@ class BugzillaService(Service):
 
         if "comments" in issue:
             comments = issue.get("comments", [])
-            return self.build_annotations(
-                ((c["author"].split("@")[0], c["text"]) for c in comments), url
+            return build_annotations(
+                self.main_config,
+                ((c["author"].split("@")[0], c["text"]) for c in comments),
+                url,
             )
         else:
             # Backwards compatibility (old python-bugzilla/bugzilla instances)
@@ -171,7 +173,8 @@ class BugzillaService(Service):
             def _parse_body(obj: dict[str, Any]) -> str | None:
                 return obj.get("text", obj.get("body"))
 
-            return self.build_annotations(
+            return build_annotations(
+                self.main_config,
                 ((_parse_author(c["author"]), _parse_body(c) or "") for c in comments),
                 url,
             )
@@ -282,8 +285,12 @@ class BugzillaService(Service):
         )
 
     def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["summary"], url=record["url"], number=record["id"], cls="issue"
+        return build_default_description(
+            self.main_config,
+            title=record["summary"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
         )
 
 
