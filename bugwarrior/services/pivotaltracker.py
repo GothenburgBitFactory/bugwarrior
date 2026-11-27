@@ -134,16 +134,17 @@ class PivotalTrackerService(Service):
                     continue
                 tasks = self.get_tasks(project_id, story_id)
                 blockers = self.get_blockers(project_id, story_id)
-                extra = {
-                    "project_name": project.get("name"),
-                    "annotations": self.annotations(tasks, story),
-                    "owned_user": self.get_user_by_id(project_id, story["owner_ids"]),
-                    "request_user": self.get_user_by_id(
-                        project_id, [story["requested_by_id"]]
-                    ),
-                    "blockers": self.blockers(blockers),
-                }
-                yield self.get_task_for_record(story, extra)
+                story["project_name"] = project.get("name")
+                story["annotations"] = self.annotations(tasks, story)
+                story["owned_user"] = self.get_user_by_id(
+                    project_id, story["owner_ids"]
+                )
+                story["request_user"] = self.get_user_by_id(
+                    project_id, [story["requested_by_id"]]
+                )
+                # The API can return a "blockers" list on a story, so use another name.
+                story["blockers_text"] = self.blockers(blockers)
+                yield self.get_task_for_record(story)
 
     def api_request(self, endpoint: str, params: dict[str, Any] | None = None) -> Any:
         """
@@ -190,27 +191,25 @@ class PivotalTrackerService(Service):
         )
         return ", ".join(list(map(operator.itemgetter("username"), user_list))) or None
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> PivotalTrackerTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> PivotalTrackerTask:
         return PivotalTrackerTask(
-            project=re.sub(r"[^a-zA-Z0-9]", "_", extra["project_name"]).lower(),
+            project=re.sub(r"[^a-zA-Z0-9]", "_", record["project_name"]).lower(),
             priority=self.config.default_priority,
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             tags=self.get_tags(record),
             udas=PivotalTrackerUdas(
                 url=record["url"],
                 description=record.get("description"),
                 storytype=record["story_type"],
                 projectid=record["project_id"],
-                projectname=extra["project_name"],
+                projectname=record["project_name"],
                 id=record["id"],
-                owners=extra["owned_user"],
-                requesters=extra["request_user"],
+                owners=record["owned_user"],
+                requesters=record["request_user"],
                 # int() truncates: a fractional point scale would
                 # otherwise be rejected rather than rounded down.
                 estimate=int(record.get("estimate", 0)),
-                blockers=extra["blockers"],
+                blockers=record["blockers_text"],
                 created=record.get("created_at"),
                 updated=record.get("updated_at"),
                 closed=record.get("accepted_at"),
@@ -221,9 +220,7 @@ class PivotalTrackerService(Service):
         labels = [label["name"] for label in record.get("labels", [])]
         return self.get_tags_from_labels(record, labels)
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record.get("name", ""),
             url=record.get("url", ""),

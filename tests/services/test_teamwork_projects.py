@@ -51,14 +51,6 @@ def record():
 
 
 @pytest.fixture
-def extra():
-    return {
-        "host": "https://test.teamwork_projects.com",
-        "annotations": ["@Greg McCoy - Test comment", "@Bob Test - testing"],
-    }
-
-
-@pytest.fixture
 def comments():
     return {
         "comments": [
@@ -97,8 +89,10 @@ class TestTeamworkIssue:
             return make_service()
 
     @responses.activate
-    def test_to_taskwarrior(self, service, record, extra):
+    def test_to_taskwarrior(self, service, record):
         data = record["todo-items"][0]
+        data["host"] = "https://test.teamwork_projects.com"
+        data["annotations"] = ["@Greg McCoy - Test comment", "@Bob Test - testing"]
         expected_data = {
             "project": data["project-name"],
             "priority": "H",
@@ -114,9 +108,7 @@ class TestTeamworkIssue:
             "teamwork_id": int(data["id"]),
             "annotations": ["@Greg McCoy - Test comment", "@Bob Test - testing"],
         }
-        actual_output = service.to_taskwarrior(
-            record["todo-items"][0], extra
-        ).to_task_data()
+        actual_output = service.to_taskwarrior(data).to_task_data()
         assert actual_output == expected_data
 
     @responses.activate

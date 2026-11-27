@@ -201,12 +201,10 @@ class AzureDevopsService(Service):
             issue = self.client.get_work_item(issue_id)
             parent_title = self.client.get_parent_name(issue)
             issue["ParentTitle"] = parent_title
-            extra = {
-                "project": issue["ParentTitle"],
-                "annotations": self.annotations(issue),
-                "namespace": f"{self.config.organization}\\{self.config.project}",
-            }
-            yield self.get_task_for_record(issue, extra)
+            issue["project"] = issue["ParentTitle"]
+            issue["namespace"] = f"{self.config.organization}\\{self.config.project}"
+            issue["annotations"] = self.annotations(issue)
+            yield self.get_task_for_record(issue)
 
     def get_priority(self, record: dict[str, Any]) -> config.Priority:
         value = record["fields"].get(
@@ -214,14 +212,12 @@ class AzureDevopsService(Service):
         )
         return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> AzureDevopsTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> AzureDevopsTask:
         fields = record["fields"]
         return AzureDevopsTask(
-            project=extra["project"],
+            project=record["project"],
             priority=self.get_priority(record),
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             entry=fields.get("System.CreatedDate"),
             end=fields.get("Microsoft.VSTS.Common.ClosedDate"),
             udas=AzureDevopsUdas(
@@ -235,13 +231,11 @@ class AzureDevopsService(Service):
                 priority=fields.get("Microsoft.VSTS.Common.Priority"),
                 remainingwork=fields.get("Microsoft.VSTS.Scheduling.RemainingWork"),
                 parent=record.get("ParentTitle"),
-                namespace=extra.get("namespace"),
+                namespace=record["namespace"],
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record["fields"]["System.Title"],
             url=record["_links"]["html"]["href"],

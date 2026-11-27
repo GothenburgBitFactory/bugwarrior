@@ -41,19 +41,19 @@ class DumbService(services.Service):
     def issues(self):
         raise NotImplementedError
 
-    def to_taskwarrior(self, record, extra):
+    def to_taskwarrior(self, record):
         udas_model = self.TASK_SCHEMA.get_udas_model()
         return self.TASK_SCHEMA(
-            project=extra.get("project"),
+            project=record.get("project"),
             priority=self.config.default_priority,
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             tags=self.get_tags_from_labels(record, record.get("labels", [])),
             udas=udas_model.model_validate(
-                {"url": record.get("url", ""), "type": extra.get("type", "issue")}
+                {"url": record.get("url", ""), "type": record.get("type", "issue")}
             ),
         )
 
-    def get_default_description(self, record, extra):
+    def get_default_description(self, record):
         return self.build_default_description(
             title=record.get("title", ""),
             url=record.get("url", ""),

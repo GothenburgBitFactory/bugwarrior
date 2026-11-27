@@ -91,11 +91,9 @@ class GerritService(Service):
         changes = json.loads(body)
 
         for change in changes:
-            extra = {
-                "url": self.build_url(change),
-                "annotations": self.annotations(change),
-            }
-            yield self.get_task_for_record(change, extra)
+            change["url"] = self.build_url(change)
+            change["annotations"] = self.annotations(change)
+            yield self.get_task_for_record(change)
 
     def build_url(self, change: dict[str, Any]) -> str:
         return f"{self.config.base_uri}/#/c/{change['_number']}/"
@@ -123,17 +121,15 @@ class GerritService(Service):
 
         return self.build_annotations(entries, self.build_url(change))
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> GerritTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> GerritTask:
         return GerritTask(
             project=record["project"],
-            annotations=extra["annotations"],
+            annotations=record["annotations"],
             priority=self.config.default_priority,
             tags=[],
             udas=GerritUdas(
                 summary=record["subject"],
-                url=extra["url"],
+                url=record["url"],
                 id=record["_number"],
                 branch=record["branch"],
                 topic=record.get("topic", "notopic"),
@@ -142,12 +138,10 @@ class GerritService(Service):
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record["subject"],
-            url=extra["url"],
+            url=record["url"],
             number=record["_number"],
             cls="pull_request",
         )

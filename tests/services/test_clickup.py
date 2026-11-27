@@ -195,7 +195,7 @@ class TestClickupIssue:
             "clickupspace": record["space"]["id"],
             "clickupname": record["name"],
         }
-        actual_output = service.to_taskwarrior(record, {}).to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

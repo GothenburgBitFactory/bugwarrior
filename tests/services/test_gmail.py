@@ -137,7 +137,7 @@ class TestGmailIssue:
         assert Path(service.credentials_path) == credentials_path
 
     def test_to_taskwarrior(self, service, record):
-        extra = gmail.thread_extras(record, service.get_labels())
+        record.update(gmail.thread_extras(record, service.get_labels()))
         expected = {
             "annotations": [],
             "entry": datetime(2019, 1, 5, 21, 7, 47, tzinfo=UTC),
@@ -153,7 +153,7 @@ class TestGmailIssue:
             "gmaillastsenderaddr": "foobar@example.com",
         }
 
-        taskwarrior = service.to_taskwarrior(record, extra).to_task_data()
+        taskwarrior = service.to_taskwarrior(record).to_task_data()
         taskwarrior["tags"] = set(taskwarrior["tags"])
 
         assert taskwarrior == expected

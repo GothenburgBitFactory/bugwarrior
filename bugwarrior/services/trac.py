@@ -141,14 +141,16 @@ class TracService(Service):
         log.debug(" Pruned down to %i", len(issues))
 
         for project, issue in issues:
-            extra = {"annotations": self.annotations(issue), "project": project}
-            yield self.get_task_for_record(issue, extra)
+            # Trac plugins can add a "project" field to tickets.
+            issue["project_name"] = project
+            issue["annotations"] = self.annotations(issue)
+            yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(self, record: dict[str, Any], extra: dict[str, Any]) -> TracTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> TracTask:
         return TracTask(
-            project=extra["project"],
+            project=record["project_name"],
             priority=self.get_priority(record),
-            annotations=extra["annotations"],
+            annotations=record["annotations"],
             udas=TracUdas(
                 summary=record["summary"],
                 url=record["url"],
@@ -157,9 +159,7 @@ class TracService(Service):
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         if "number" in record:
             number = record["number"]
         else:

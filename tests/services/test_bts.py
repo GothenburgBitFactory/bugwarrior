@@ -45,7 +45,7 @@ class TestBTSService:
             "btsforwarded": FakeBTSBug.forwarded,
             "btsstatus": FakeBTSBug.pending,
         }
-        actual_output = service.to_taskwarrior(record, {}).to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

@@ -95,9 +95,6 @@ class TestKanboardService:
             "id": "1",
             "title": "mytitle",
             "description": "mydescription",
-        }
-
-        extra = {
             "url": "http://path/to/issue",
             "annotations": ["One", "Two"],
             "tags": ["tag"],
@@ -106,8 +103,8 @@ class TestKanboardService:
         expected_output = {
             "project": record["project_name"],
             "priority": service.PRIORITY_MAP[record["priority"]],
-            "annotations": extra["annotations"],
-            "tags": extra["tags"],
+            "annotations": record["annotations"],
+            "tags": record["tags"],
             "due": None,
             "entry": datetime(2015, 6, 13, 20, 30, 46, tzinfo=UTC),
             "kanboardtaskid": int(record["id"]),
@@ -115,9 +112,9 @@ class TestKanboardService:
             "kanboardtaskdescription": record["description"],
             "kanboardprojectid": int(record["project_id"]),
             "kanboardprojectname": record["project_name"],
-            "kanboardurl": extra["url"],
+            "kanboardurl": record["url"],
         }
-        actual_output = service.to_taskwarrior(record, extra).to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

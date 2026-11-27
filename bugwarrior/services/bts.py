@@ -151,13 +151,13 @@ class BTSService(Service):
         log.debug(" Pruned down to %i.", len(issues))
 
         for issue in issues:
-            extra = {"annotations": self.annotations(issue)}
-            yield self.get_task_for_record(issue, extra)
+            issue["annotations"] = self.annotations(issue)
+            yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(self, record: dict[str, Any], extra: dict[str, Any]) -> BTSTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> BTSTask:
         return BTSTask(
             priority=self.get_priority(record),
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             udas=BTSUdas(
                 subject=record["subject"],
                 url=record["url"],
@@ -169,9 +169,7 @@ class BTSService(Service):
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record["subject"],
             url=record["url"],

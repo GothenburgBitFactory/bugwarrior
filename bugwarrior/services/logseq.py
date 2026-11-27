@@ -177,11 +177,11 @@ class LogseqService(Service):
         graph_name = self.client.get_graph_name()
         for issue in self.client.get_issues():
             parent_page = self.client.get_page(issue[0]["parent"]["id"])
-            extra = {
-                "graph": graph_name,
-                "page_title": parent_page["originalName"] if parent_page else None,
-            }
-            yield self.get_task_for_record(issue[0], extra)
+            issue[0]["graph"] = graph_name
+            issue[0]["page_title"] = (
+                parent_page["originalName"] if parent_page else None
+            )
+            yield self.get_task_for_record(issue[0])
 
     # replace characters that cause escaping issues like [] and "
     # this is a workaround for https://github.com/ralphbean/taskw/issues/172
@@ -273,8 +273,8 @@ class LogseqService(Service):
         annotations.pop(0)  # remove first line
         return annotations, scheduled_date, deadline_date
 
-    def get_url(self, record: dict[str, Any], extra: dict[str, Any]) -> str:
-        return f"logseq://graph/{extra['graph']}?block-id={record['uuid']}"
+    def get_url(self, record: dict[str, Any]) -> str:
+        return f"logseq://graph/{record['graph']}?block-id={record['uuid']}"
 
     def get_logseq_state(self, record: dict[str, Any]) -> str:
         return record["marker"]
@@ -312,9 +312,7 @@ class LogseqService(Service):
     def _is_waiting(self, record: dict[str, Any]) -> bool:
         return self.get_logseq_state(record) in ["WAIT", "WAITING"]
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> LogseqTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> LogseqTask:
         annotations, scheduled_date, deadline_date = self.get_annotations_from_content(
             record
         )
@@ -322,7 +320,7 @@ class LogseqService(Service):
             [d for d in [scheduled_date, deadline_date, self.SOMEDAY] if d is not None]
         )
         return LogseqTask(
-            project=extra["graph"],
+            project=record["graph"],
             priority=self.get_priority(record),
             annotations=annotations,
             tags=self.get_tags_from_labels(record, self.get_tags_from_content(record)),
@@ -337,19 +335,17 @@ class LogseqService(Service):
                 uuid=record["uuid"],
                 state=record["marker"],
                 title=self.get_formatted_title(record),
-                uri=self.get_url(record, extra),
+                uri=self.get_url(record),
                 scheduled=scheduled_date,
                 deadline=deadline_date,
-                page=extra["page_title"],
+                page=record["page_title"],
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=self.get_formatted_title(record),
-            url=self.get_url(record, extra) if self.config.inline_links else "",
+            url=self.get_url(record) if self.config.inline_links else "",
             number=record["id"],
             cls="task",
         )
