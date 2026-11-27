@@ -141,7 +141,7 @@ class LinearService(Service):
 
     def issues(self) -> Iterator[Task]:
         for record in self.get_issues():
-            yield self.get_task_for_record(record, {})
+            yield self.get_task_for_record(record)
 
     def get_issues(self) -> Iterator[dict[str, Any]]:
         """
@@ -177,9 +177,7 @@ class LinearService(Service):
                 return
             cursor = page_info.get("endCursor")
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> LinearTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> LinearTask:
         # Get a value, defaulting empty results to the given default. Some
         # GraphQL response values, such as for `project`, are either an object
         # or None, rather than being omitted when empty, so this allows chained
@@ -197,7 +195,7 @@ class LinearService(Service):
             priority=self.get_priority(record),
             due=record.get("dueDate"),
             entry=record.get("createdAt"),
-            annotations=get(extra, "annotations", []),
+            annotations=get(record, "annotations", []),
             tags=self.get_tags(record),
             udas=LinearUdas(
                 url=record["url"],
@@ -218,9 +216,7 @@ class LinearService(Service):
         labels = [label["name"] for label in record.get("labels", {}).get("nodes", [])]
         return self.get_tags_from_labels(record, labels)
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record.get("title", ""),
             url=record.get("url", ""),

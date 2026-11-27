@@ -168,53 +168,49 @@ class GmailService(Service):
 
         return threads
 
-    def annotations(self, extra: dict[str, Any]) -> list[str]:
+    def annotations(self, record: dict[str, Any]) -> list[str]:
         return self.build_annotations(
-            [(extra["last_sender_name"], extra["subject"])], extra["url"]
+            [(record["last_sender_name"], record["subject"])], record["url"]
         )
 
     def issues(self) -> Iterator[Task]:
         labels = self.get_labels()
         for thread in self.get_threads():
-            extra = thread_extras(thread, labels)
-            extra["annotations"] = self.annotations(extra)
-            yield self.get_task_for_record(thread, extra)
+            thread.update(thread_extras(thread, labels))
+            thread["annotations"] = self.annotations(thread)
+            yield self.get_task_for_record(thread)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> GmailTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> GmailTask:
         return GmailTask(
-            annotations=self.get_annotations(extra),
-            entry=self.get_entry(extra),
+            annotations=self.get_annotations(record),
+            entry=self.get_entry(record),
             tags=[
-                label for label in extra["labels"] if label not in self.EXCLUDE_LABELS
+                label for label in record["labels"] if label not in self.EXCLUDE_LABELS
             ],
             priority=self.config.default_priority,
             udas=GmailUdas(
                 threadid=record["id"],
-                subject=extra["subject"],
-                url=extra["url"],
-                lastsender=extra["last_sender_name"],
-                lastsenderaddr=extra["last_sender_address"],
-                lastmessageid=extra["last_message_id"],
-                snippet=extra["snippet"],
-                labels=" ".join(sorted(extra["labels"])),
+                subject=record["subject"],
+                url=record["url"],
+                lastsender=record["last_sender_name"],
+                lastsenderaddr=record["last_sender_address"],
+                lastmessageid=record["last_message_id"],
+                snippet=record["last_message_snippet"],
+                labels=" ".join(sorted(record["labels"])),
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
-            title=extra["subject"], url=extra["url"], number=record["id"], cls="issue"
+            title=record["subject"], url=record["url"], number=record["id"], cls="issue"
         )
 
-    def get_annotations(self, extra: dict[str, Any]) -> list[str]:
-        return extra.get("annotations", [])
+    def get_annotations(self, record: dict[str, Any]) -> list[str]:
+        return record.get("annotations", [])
 
-    def get_entry(self, extra: dict[str, Any]) -> datetime:
+    def get_entry(self, record: dict[str, Any]) -> datetime:
         # internal_date is in milliseconds, convert to seconds and create UTC datetime
-        timestamp_seconds = int(extra["internal_date"]) / 1000
+        timestamp_seconds = int(record["internal_date"]) / 1000
         return datetime.fromtimestamp(timestamp_seconds, tz=UTC)
 
 
@@ -227,7 +223,8 @@ def thread_extras(thread: dict[str, Any], labels: dict[str, str]) -> dict[str, A
         "last_sender_address": address,
         "last_sender_name": name,
         "last_message_id": last_message_id,
-        "snippet": thread_snippet(thread),
+        # The Gmail thread already has its own "snippet" key.
+        "last_message_snippet": thread_snippet(thread),
         "subject": thread_subject(thread),
         "url": thread_url(thread),
     }

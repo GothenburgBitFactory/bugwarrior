@@ -69,14 +69,13 @@ class TaigaService(Service):
 
         for task in tasks:
             project = self.get_project(task["project"])
-            extra = {
-                "project": project["slug"],
-                "annotations": self.annotations(
-                    task, project, task_type, task_type_short
-                ),
-                "url": self.build_url(task, project, task_type_short),
-            }
-            yield self.get_task_for_record(task, extra)
+            # The raw task already has a "project" key with the project id.
+            task["project_slug"] = project["slug"]
+            task["annotations"] = self.annotations(
+                task, project, task_type, task_type_short
+            )
+            task["url"] = self.build_url(task, project, task_type_short)
+            yield self.get_task_for_record(task)
 
     def issues(self) -> Iterator[Task]:
         url = self.config.base_uri + "/api/v1/users/me"
@@ -127,26 +126,25 @@ class TaigaService(Service):
             self.build_url(task, project, task_type_short),
         )
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> TaigaTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> TaigaTask:
         return TaigaTask(
-            project=extra["project"],
-            annotations=extra["annotations"],
+            project=record["project_slug"],
+            annotations=record["annotations"],
             priority=self.config.default_priority,
             tags=self.get_tags(record),
             due=record.get("due_date"),
             udas=TaigaUdas(
-                summary=record["subject"], url=extra["url"], id=record["ref"]
+                summary=record["subject"], url=record["url"], id=record["ref"]
             ),
         )
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return [x if isinstance(x, str) else x[0] for x in record["tags"]]
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
-            title=record["subject"], url=extra["url"], number=record["ref"], cls="issue"
+            title=record["subject"],
+            url=record["url"],
+            number=record["ref"],
+            cls="issue",
         )

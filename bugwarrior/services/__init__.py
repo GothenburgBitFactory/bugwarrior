@@ -127,18 +127,15 @@ class Service(abc.ABC):
         return password
 
     @abc.abstractmethod
-    def to_taskwarrior(self, record: dict[str, Any], extra: dict[str, Any]) -> "Task":
+    def to_taskwarrior(self, record: dict[str, Any]) -> "Task":
         """Transform a foreign record into a taskwarrior Task.
 
         :param `record`: Foreign record.
-        :param `extra`: Computed data which is not directly from the service.
         """
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         """Return a default description for the task of this record.
 
         You should probably use :meth:`build_default_description` to achieve
@@ -266,14 +263,12 @@ class Service(abc.ABC):
                 final.append(f"@{author} - {message}")
         return final
 
-    def _apply_templates(self, task: "Task", extra: dict[str, Any]) -> None:
+    def _apply_templates(self, task: "Task") -> None:
         """Render the user's field and tag templates onto a mapped task.
 
         A field template replaces what the service mapped, and added tags are
-        appended. A template can use the fields of the task, the data the
-        service computed and the default description. The default description
-        is added last, so that a service with its own "description" in its
-        computed data does not hide it.
+        appended. A template can use the fields of the task, including the
+        default description.
         """
         context = {
             **task.to_task_data(),
@@ -281,8 +276,6 @@ class Service(abc.ABC):
             # so a service which assigns no tags emits no "tags". Add the list
             # back, so that every template can use "tags".
             "tags": task.tags,
-            **extra,
-            "description": task.description,
         }
         for field, template in self.config.templates.items():
             value = Template(template).render(context)
@@ -299,18 +292,14 @@ class Service(abc.ABC):
         # Assign so model_dump(exclude_unset=True) includes configured tags.
         task.tags = [*task.tags, *added_tags]
 
-    def get_task_for_record(
-        self, record: dict[str, Any], extra: dict[str, Any] | None = None
-    ) -> "Task":
+    def get_task_for_record(self, record: dict[str, Any]) -> "Task":
         """Map a foreign record to a task and apply the user's templates.
 
         :param `record`: Foreign record.
-        :param `extra`: Computed data which is not directly from the service.
         """
-        extra = extra or {}
-        task = self.to_taskwarrior(record, extra)
-        task.description = self.get_default_description(record, extra)
-        self._apply_templates(task, extra)
+        task = self.to_taskwarrior(record)
+        task.description = self.get_default_description(record)
+        self._apply_templates(task)
         return task
 
     @abc.abstractmethod

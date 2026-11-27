@@ -159,12 +159,10 @@ class RedMineService(Service):
         for issue in issues:
             yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> RedMineTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> RedMineTask:
         return RedMineTask(
             project=self.get_project_name(record),
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             priority=self.get_priority(record),
             udas=RedMineUdas(
                 url=self.get_issue_url(record),
@@ -203,9 +201,7 @@ class RedMineService(Service):
         # project ID contained in record and the list of projects.
         return re.sub(r"[^a-zA-Z0-9]", "", record["project"]["name"]).lower()
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record["subject"],
             url=self.get_issue_url(record),

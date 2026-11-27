@@ -38,7 +38,7 @@ v2.0
   fields identifying a task. The UDA type is derived from the field's
   annotation and its label from the field's title.
 - Added ``Service.TASK_SCHEMA``, naming the ``Task`` subclass a service maps to.
-- Added ``Service.get_task_for_record(record, extra)``, which maps a record to a
+- Added ``Service.get_task_for_record(record)``, which maps a record to a
   ``Task`` and applies the user's templates. ``Service.issues()`` now yields
   those tasks rather than ``Issue`` objects.
 - Removed the type parameter from ``Service``. Subclasses declare
@@ -56,5 +56,7 @@ v2.0
   ``to_taskwarrior``, ``get_default_description``, ``PRIORITY_MAP``,
   ``get_priority``, ``get_tags_from_labels`` and ``build_default_description``
   moved from ``Issue`` to ``Service``. The methods which read the record now
-  take it as their first argument, and ``to_taskwarrior`` and
-  ``get_default_description`` also take the computed ``extra`` data.
+  take it as their first argument.
+- Removed the ``extra`` argument. A service which computes data that is not
+  part of the record adds it to the record before calling
+  ``get_task_for_record``.

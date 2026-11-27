@@ -146,30 +146,26 @@ class NextcloudDeckService(Service):
             if self.filter_boards(board):
                 for stack in self.client.get_stacks(board["id"]):
                     for card in stack.get("cards", []):
-                        extra = {
-                            "board": board,
-                            "stack": stack,
-                            "annotations": self.annotations(card),
-                        }
+                        card["board"] = board
+                        card["stack"] = stack
+                        card["annotations"] = self.annotations(card)
                         if self.include(card):
-                            yield self.get_task_for_record(card, extra)
+                            yield self.get_task_for_record(card)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> NextcloudDeckTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> NextcloudDeckTask:
         return NextcloudDeckTask(
-            project=extra["board"]["title"].lower().replace(" ", "_"),
+            project=record["board"]["title"].lower().replace(" ", "_"),
             priority=self.get_priority(record),
-            annotations=extra["annotations"],
+            annotations=record["annotations"],
             tags=self.get_tags(record),
             entry=datetime.datetime.fromtimestamp(record["createdAt"], tz=datetime.UTC),
             due=record.get("duedate"),
             udas=NextcloudDeckUdas(
                 author=record["owner"]["uid"],
-                boardid=extra["board"]["id"],
-                boardtitle=extra["board"]["title"],
-                stackid=extra["stack"]["id"],
-                stacktitle=extra["stack"]["title"],
+                boardid=record["board"]["id"],
+                boardtitle=record["board"]["title"],
+                stackid=record["stack"]["id"],
+                stacktitle=record["stack"]["title"],
                 cardid=record["id"],
                 cardtitle=record["title"],
                 description=record["description"],
@@ -187,7 +183,5 @@ class NextcloudDeckService(Service):
             record, [label["title"] for label in record["labels"]]
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(title=record["title"])

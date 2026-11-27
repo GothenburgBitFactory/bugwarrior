@@ -283,28 +283,26 @@ class JiraService(Service):
             cases = self.jira.enhanced_search_issues(self.query, maxResults=False)
 
         for case in cases:
-            extra: dict[str, Any] = {
-                "sprint_field_names": self.sprint_field_names,
-                "body": self.body(case.raw),
-            }
+            case.raw["sprint_field_names"] = self.sprint_field_names
+            case.raw["body"] = self.body(case.raw)
             if self.config.version > 4:
                 url = self.config.base_uri + "/browse/" + case.raw["key"]
-                extra["annotations"] = self.annotations(case, url)
-            yield self.get_task_for_record(case.raw, extra)
+                case.raw["annotations"] = self.annotations(case, url)
+            yield self.get_task_for_record(case.raw)
 
-    def to_taskwarrior(self, record: dict[str, Any], extra: dict[str, Any]) -> JiraTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> JiraTask:
         return JiraTask(
             project=self.get_project(record),
             priority=self.get_priority(record),
-            annotations=self.get_annotations(extra),
-            tags=self.get_tags(record, extra),
-            due=self.get_due(record, extra),
+            annotations=self.get_annotations(record),
+            tags=self.get_tags(record),
+            due=self.get_due(record),
             entry=self.get_entry(record),
             udas=JiraUdas(
                 issuetype=self.get_issue_type(record),
                 url=self.get_url(record),
                 id=record["key"],
-                description=extra.get("body"),
+                description=record.get("body"),
                 summary=self.get_summary(record),
                 estimate=self.get_estimate(record),
                 fixversion=self.get_fix_version(record),
@@ -327,11 +325,11 @@ class JiraService(Service):
     def get_entry(self, record: dict[str, Any]) -> str | None:
         return record["fields"]["created"]
 
-    def get_tags(self, record: dict[str, Any], extra: dict[str, Any]) -> list[str]:
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
         labels = record.get("fields", {}).get("labels", [])
         label_tags = self.get_tags_from_labels(record, labels)
 
-        sprints = [sprint["name"] for sprint in self.__get_sprints(record, extra)]
+        sprints = [sprint["name"] for sprint in self.__get_sprints(record)]
         sprint_tags = (
             self.render_tags_from_labels(record, sprints)
             if self.config.import_sprints_as_tags
@@ -340,24 +338,22 @@ class JiraService(Service):
 
         return label_tags + sprint_tags
 
-    def get_due(self, record: dict[str, Any], extra: dict[str, Any]) -> str | None:
+    def get_due(self, record: dict[str, Any]) -> str | None:
         # If the duedate is explicitly set on the issue, then use that.
         if record["fields"].get("duedate"):
             return record["fields"]["duedate"]
         # Otherwise, if the issue is in a sprint, use the end date of that sprint.
-        sprints = self.__get_sprints(record, extra)
+        sprints = self.__get_sprints(record)
         for sprint in filter(lambda e: e.get("state", "").lower() != "closed", sprints):
             endDate = sprint.get("endDate")
             if endDate != "<null>":
                 return endDate
 
-    def __get_sprints(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> Iterator[dict[str, Any]]:
+    def __get_sprints(self, record: dict[str, Any]) -> Iterator[dict[str, Any]]:
         fields = record.get("fields", {})
         sprints = reduce(
             operator.iadd,
-            (fields.get(key) or [] for key in extra["sprint_field_names"]),
+            (fields.get(key) or [] for key in record["sprint_field_names"]),
             [],
         )
         for sprint in sprints:
@@ -369,8 +365,8 @@ class JiraService(Service):
                 # string
                 yield _parse_sprint_string(sprint)
 
-    def get_annotations(self, extra: dict[str, Any]) -> list[str]:
-        return extra.get("annotations", [])
+    def get_annotations(self, record: dict[str, Any]) -> list[str]:
+        return record.get("annotations", [])
 
     def get_project(self, record: dict[str, Any]) -> str:
         return record["key"].rsplit("-", 1)[0]
@@ -404,9 +400,7 @@ class JiraService(Service):
         map_key = value.strip().split()[-1]
         return self.PRIORITY_MAP.get(map_key, self.config.default_priority)
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=self.get_summary(record),
             url=self.get_url(record),

@@ -199,12 +199,10 @@ class BitbucketService(Service):
             if self.config.project_owner_prefix:
                 projectName = tagParts[0] + "." + projectName
             url = issue["links"]["html"]["href"]
-            extras = {
-                "project": projectName,
-                "url": url,
-                "annotations": self.get_annotations(tag, issue, url),
-            }
-            yield self.get_task_for_record(issue, extras)
+            issue["project"] = projectName
+            issue["url"] = url
+            issue["annotations"] = self.get_annotations(tag, issue, url)
+            yield self.get_task_for_record(issue)
 
         if self.config.include_merge_requests:
             pull_requests = functools.reduce(
@@ -231,28 +229,22 @@ class BitbucketService(Service):
                 url = self.BASE_URL + "/".join(
                     issue["links"]["html"]["href"].split("/")[3:]
                 ).replace("pullrequests", "pullrequest")
-                extras = {
-                    "project": projectName,
-                    "url": url,
-                    "annotations": self.get_annotations(tag, issue, url),
-                }
-                yield self.get_task_for_record(issue, extras)
+                issue["project"] = projectName
+                issue["url"] = url
+                issue["annotations"] = self.get_annotations(tag, issue, url)
+                yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> BitbucketTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> BitbucketTask:
         return BitbucketTask(
-            project=extra["project"],
+            project=record["project"],
             priority=self.get_priority(record),
-            annotations=extra["annotations"],
+            annotations=record["annotations"],
             udas=BitbucketUdas(
-                title=record["title"], url=extra["url"], id=record["id"]
+                title=record["title"], url=record["url"], id=record["id"]
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
-            title=record["title"], url=extra["url"], number=record["id"], cls="issue"
+            title=record["title"], url=record["url"], number=record["id"], cls="issue"
         )

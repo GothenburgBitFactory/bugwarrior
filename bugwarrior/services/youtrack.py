@@ -139,9 +139,7 @@ class YoutrackService(Service):
         for issue in issues:
             yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> YoutrackTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> YoutrackTask:
         number = self.get_number_in_project(record)
         return YoutrackTask(
             project=self.get_project(record),
@@ -177,9 +175,7 @@ class YoutrackService(Service):
     def get_number_in_project(self, record: dict[str, Any]) -> int | None:
         return record.get("numberInProject")
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=self.get_issue_summary(record) or "",
             url=self.get_issue_url(record),

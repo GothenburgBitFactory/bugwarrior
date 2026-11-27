@@ -109,14 +109,15 @@ class TestBugzillaService:
         make_service(base_uri="https://one.com/", username="me", api_key="123")
 
     def test_to_taskwarrior(self, service, record):
-        arbitrary_extra = {"url": "http://path/to/issue/", "annotations": ["Two"]}
+        record["url"] = "http://path/to/issue/"
+        record["annotations"] = ["Two"]
 
         expected_output = {
             "project": record["component"],
             "priority": service.PRIORITY_MAP[record["priority"]],
-            "annotations": arbitrary_extra["annotations"],
+            "annotations": record["annotations"],
             "bugzillastatus": record["status"],
-            "bugzillaurl": arbitrary_extra["url"],
+            "bugzillaurl": record["url"],
             "bugzillasummary": record["summary"],
             "bugzillabugid": record["id"],
             "bugzillaproduct": record["product"],
@@ -124,7 +125,7 @@ class TestBugzillaService:
             "bugzillaneedinfo": None,
             "bugzillaassignedon": None,
         }
-        actual_output = service.to_taskwarrior(record, arbitrary_extra).to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

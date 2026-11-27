@@ -45,20 +45,21 @@ def record():
 
 
 @pytest.fixture
-def extra():
+def issue_record(record):
     return {
+        **record,
         "project": "one",
-        "type": "issue",
-        "annotations": [],
-        "body": "Something",
         "namespace": "arbitrary_username",
+        "record_type": "issue",
+        "annotations": [],
+        "truncated_body": "Something",
     }
 
 
 class TestGithubIssue:
-    def test_draft(self, service, record, extra):
-        record["draft"] = True
-        task = service.get_task_for_record(record, extra)
+    def test_draft(self, service, record, issue_record):
+        issue_record["draft"] = True
+        task = service.get_task_for_record(issue_record)
 
         expected = {
             "annotations": [],
@@ -68,7 +69,7 @@ class TestGithubIssue:
             "githubbody": record["body"],
             "githubcreatedon": CREATED,
             "githubclosedon": CLOSED,
-            "githubdraft": int(record["draft"]),
+            "githubdraft": int(issue_record["draft"]),
             "githubmilestone": record["milestone"]["title"],
             "githubnamespace": record["repo"].split("/")[0],
             "githubnumber": record["number"],
@@ -80,16 +81,16 @@ class TestGithubIssue:
             "githubuser": record["user"]["login"],
             "githubstate": record["state"],
             "priority": "M",
-            "project": extra["project"],
+            "project": issue_record["project"],
             "tags": [],
         }
 
         assert task.to_task_data() == expected
 
-    def test_to_taskwarrior(self, make_service, record, extra):
+    def test_to_taskwarrior(self, make_service, record, issue_record):
         service = make_service(import_labels_as_tags=True)
         expected_output = {
-            "project": extra["project"],
+            "project": issue_record["project"],
             "priority": service.config.default_priority,
             "annotations": [],
             "tags": ["bugfix"],
@@ -98,19 +99,19 @@ class TestGithubIssue:
             "githuburl": record["html_url"],
             "githubrepo": record["repo"],
             "githubdraft": record["draft"],
-            "githubtype": extra["type"],
+            "githubtype": issue_record["record_type"],
             "githubtitle": record["title"],
             "githubnumber": record["number"],
             "githubupdatedat": UPDATED,
             "githubcreatedon": CREATED,
             "githubclosedon": CLOSED,
-            "githubbody": extra["body"],
+            "githubbody": issue_record["truncated_body"],
             "githubmilestone": record["milestone"]["title"],
             "githubuser": record["user"]["login"],
             "githubnamespace": "arbitrary_username",
             "githubstate": "closed",
         }
-        actual_output = service.to_taskwarrior(record, extra).to_task_data()
+        actual_output = service.to_taskwarrior(issue_record).to_task_data()
 
         assert actual_output == expected_output
 

@@ -422,38 +422,37 @@ class GithubService(Service):
             projectName = tagParts[1]
             if self.config.project_owner_prefix:
                 projectName = tagParts[0] + "." + projectName
-            extra = {
-                "project": projectName,
-                "type": "pull_request" if "pull_request" in issue else "issue",
-                "annotations": self.annotations(tag, issue),
-                "body": self.body(issue),
-                "namespace": self.config.username,
-            }
-            yield self.get_task_for_record(issue, extra)
+            # Raw GitHub issues have their own "type" and "body" keys.
+            issue["project"] = projectName
+            issue["namespace"] = self.config.username
+            issue["record_type"] = (
+                "pull_request" if "pull_request" in issue else "issue"
+            )
+            issue["annotations"] = self.annotations(tag, issue)
+            issue["truncated_body"] = self.body(issue)
+            yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> GithubTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> GithubTask:
         return GithubTask(
-            project=extra["project"],
+            project=record["project"],
             priority=self.config.default_priority,
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             tags=self.get_tags(record),
             entry=record.get("created_at"),
             end=record.get("closed_at"),
             udas=GithubUdas(
                 url=record["html_url"],
                 repo=record["repo"],
-                type=extra["type"],
+                type=record["record_type"],
                 user=record["user"]["login"],
                 title=record["title"],
-                body=extra["body"],
+                body=record["truncated_body"],
                 milestone=(record["milestone"] or {}).get("title"),
                 number=record["number"],
                 createdon=record.get("created_at"),
                 updatedat=record.get("updated_at"),
                 closedon=record.get("closed_at"),
-                namespace=extra["namespace"],
+                namespace=record["namespace"],
                 state=record.get("state", ""),
                 draft=record.get("draft", 0),
             ),
@@ -463,12 +462,10 @@ class GithubService(Service):
         labels = [label["name"] for label in record.get("labels", [])]
         return self.get_tags_from_labels(record, labels)
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=record["title"],
             url=record["html_url"],
             number=record["number"],
-            cls=extra["type"],
+            cls=record["record_type"],
         )

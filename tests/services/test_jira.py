@@ -50,6 +50,7 @@ def record():
             "namedfield": {"valueinside": ARBITRARY_NAMEDFIELD_VALUEINSIDE},
         },
         "key": f"{PROJECT}-{ARBITRARY_ID}",
+        "sprint_field_names": ["Sprint"],
     }
 
 
@@ -126,16 +127,13 @@ class TestJiraIssue:
 
     def test_to_taskwarrior(self, service, record):
         url = "http://one"
-        extra = {
-            "annotations": ["an annotation"],
-            "body": "issue body",
-            "sprint_field_names": [],
-        }
+        record["annotations"] = ["an annotation"]
+        record["body"] = "issue body"
 
         expected_output = {
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
-            "annotations": extra["annotations"],
+            "annotations": record["annotations"],
             "due": None,
             "tags": [],
             "entry": datetime(2016, 6, 6, 13, 7, 8, tzinfo=UTC),
@@ -157,7 +155,7 @@ class TestJiraIssue:
             return url
 
         with mock.patch.object(service, "get_url", side_effect=get_url):
-            actual_output = service.to_taskwarrior(record, extra).to_task_data()
+            actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 
@@ -168,15 +166,12 @@ class TestJiraIssue:
             55Z,endDate=2016-09-23T16:08:00.000Z,completeDate=<null>,sequence=2322]"
         ]
         url = "http://one"
-        extra = {
-            "annotations": ["an annotation"],
-            "sprint_field_names": service.sprint_field_names,
-        }
+        record["annotations"] = ["an annotation"]
 
         expected_output = {
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
-            "annotations": extra["annotations"],
+            "annotations": record["annotations"],
             "due": datetime(2016, 9, 23, 16, 8, tzinfo=UTC),
             "tags": [],
             "entry": datetime(2016, 6, 6, 13, 7, 8, tzinfo=UTC),
@@ -198,7 +193,7 @@ class TestJiraIssue:
             return url
 
         with mock.patch.object(service, "get_url", side_effect=get_url):
-            actual_output = service.to_taskwarrior(record, extra).to_task_data()
+            actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 
@@ -235,21 +230,18 @@ class TestJiraIssue:
         # The documentation never required the "jira" prefix on these labels.
         with mock.patch("jira.client.JIRA._get_json"):
             service = make_service(extra_fields=["myextra:customfield_10000"])
-        extra = {"annotations": [], "body": "", "sprint_field_names": []}
+        record["annotations"] = []
+        record["body"] = ""
 
-        data = service.get_task_for_record(record, extra).to_task_data()
+        data = service.get_task_for_record(record).to_task_data()
 
         assert data["myextra"] == "foo"
         assert "jiramyextra" not in data
 
     def test_get_due(self, service, record_with_due):
-        extra = {"sprint_field_names": service.sprint_field_names}
-
-        assert service.get_due(record_with_due, extra) == "2016-09-23T16:08:00.000Z"
+        assert service.get_due(record_with_due) == "2016-09-23T16:08:00.000Z"
 
     def test_get_due_sprint_dict_missing_end_date(self, service, record):
         record["fields"]["Sprint"] = [{"id": 1, "state": "active", "name": "Sprint 1"}]
 
-        extra = {"sprint_field_names": service.sprint_field_names}
-
-        assert service.get_due(record, extra) is None
+        assert service.get_due(record) is None
