@@ -162,7 +162,7 @@ class RedMineService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> RedMineTask:
         return RedMineTask(
             project=self.get_project_name(record),
-            annotations=record.get("annotations", []),
+            annotations=[],
             priority=self.get_priority(record),
             udas=RedMineUdas(
                 url=self.get_issue_url(record),
