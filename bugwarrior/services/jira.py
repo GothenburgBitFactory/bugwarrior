@@ -300,10 +300,13 @@ class JiraService(Service):
             number=self.get_number(record),
             cls="issue",
         )
+        priority = self.PRIORITY_MAP.get(
+            self.get_priority_name(record), self.config.default_priority
+        )
         return JiraTask(
             description=description,
             project=self.get_project(record),
-            priority=self.get_priority(self.get_priority_name(record)),
+            priority=priority,
             annotations=self.get_annotations(record),
             tags=self.get_tags(record),
             due=self.get_due(record),

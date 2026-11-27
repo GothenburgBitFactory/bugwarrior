@@ -122,10 +122,13 @@ class KanboardService(Service):
             url=self.get_url(record),
             number=self.get_task_id(record),
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return KanboardTask(
             description=description,
             project=self.get_project(record),
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             annotations=self.get_annotations(record),
             tags=self.get_tags(record),
             due=self.get_due(record),

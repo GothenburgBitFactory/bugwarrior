@@ -154,10 +154,13 @@ class TracService(Service):
             number=record["number"] if "number" in record else record["id"],
             cls="issue",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return TracTask(
             description=description,
             project=record["project_name"],
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             annotations=record["annotations"],
             udas=TracUdas(
                 summary=record["summary"],

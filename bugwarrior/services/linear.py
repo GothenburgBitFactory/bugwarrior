@@ -192,6 +192,9 @@ class LinearService(Service):
             number=record.get("identifier", ""),
             cls="task",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return LinearTask(
             description=description,
             project=(
@@ -200,7 +203,7 @@ class LinearService(Service):
                 ).lower()
                 or None
             ),
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             due=record.get("dueDate"),
             entry=record.get("createdAt"),
             annotations=[],

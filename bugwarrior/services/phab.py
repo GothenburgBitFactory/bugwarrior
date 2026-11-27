@@ -231,10 +231,13 @@ class PhabricatorService(Service):
             number=record["uri"].split("/")[-1],
             cls=record["type"],
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return PhabricatorTask(
             description=description,
             project=record["project"],
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             annotations=record.get("annotations", []),
             udas=PhabricatorUdas(
                 title=record["title"],

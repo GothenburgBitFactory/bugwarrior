@@ -220,12 +220,14 @@ class AzureDevopsService(Service):
             number=record["id"],
             cls=record["fields"]["System.WorkItemType"].lower(),
         )
+        priority = self.PRIORITY_MAP.get(
+            record["fields"].get("Microsoft.VSTS.Common.Priority"),
+            self.config.default_priority,
+        )
         return AzureDevopsTask(
             description=description,
             project=record["project"],
-            priority=self.get_priority(
-                record["fields"].get("Microsoft.VSTS.Common.Priority")
-            ),
+            priority=priority,
             annotations=record.get("annotations", []),
             entry=fields.get("System.CreatedDate"),
             end=fields.get("Microsoft.VSTS.Common.ClosedDate"),

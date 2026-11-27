@@ -96,8 +96,6 @@ class NextcloudDeckService(Service):
     TASK_SCHEMA = NextcloudDeckTask
     CONFIG_SCHEMA = NextcloudDeckConfig
 
-    PRIORITY_MAP = {}  # FIXME
-
     def __init__(
         self, config: NextcloudDeckConfig, main_config: config.MainSectionConfig
     ) -> None:
@@ -163,7 +161,7 @@ class NextcloudDeckService(Service):
         return NextcloudDeckTask(
             description=description,
             project=record["board"]["title"].lower().replace(" ", "_"),
-            priority=self.get_priority(record.get("priority")),
+            priority=self.config.default_priority,
             annotations=record["annotations"],
             tags=self.get_tags(record),
             entry=datetime.datetime.fromtimestamp(record["createdAt"], tz=datetime.UTC),

@@ -219,10 +219,13 @@ class TodoistService(Service):
             number=record["id"],
             cls="subtask" if record["parent_id"] else "task",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return TodoistTask(
             description=description,
             project=record["project"],
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             annotations=record.get("annotations", []),
             tags=(
                 self.get_tags_from_labels(record, record["labels"])

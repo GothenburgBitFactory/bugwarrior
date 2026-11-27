@@ -70,7 +70,7 @@ class BitbucketService(Service):
     TASK_SCHEMA = BitbucketTask
     CONFIG_SCHEMA = BitbucketConfig
 
-    PRIORITY_MAP = {
+    PRIORITY_MAP: dict[str, config.Priority] = {
         "trivial": "L",
         "minor": "L",
         "major": "M",
@@ -248,10 +248,13 @@ class BitbucketService(Service):
             number=record["id"],
             cls="issue",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return BitbucketTask(
             description=description,
             project=record["project"],
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             annotations=record["annotations"],
             udas=BitbucketUdas(
                 title=record["title"], url=record["url"], id=record["id"]

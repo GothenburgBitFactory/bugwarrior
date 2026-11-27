@@ -151,9 +151,6 @@ class Service(abc.ABC):
 
     #: Which version of the API does this service implement?
     API_VERSION: float
-    #: Should be a dictionary of value-to-level mappings between the foreign
-    #: system and the string values 'H', 'M' or 'L'.
-    PRIORITY_MAP: dict = {}
     #: Which Task model does this service map its records to?
     TASK_SCHEMA: type["Task"]
     #: Which class defines this service's configuration options?
@@ -235,10 +232,6 @@ class Service(abc.ABC):
             tags.append(label_template.render(context))
 
         return tags
-
-    def get_priority(self, value: Any) -> schema.Priority:
-        """Map a service priority to a Taskwarrior one, or use default_priority."""
-        return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
     def _apply_templates(self, task: "Task") -> None:
         """Render the user's field and tag templates onto a mapped task.

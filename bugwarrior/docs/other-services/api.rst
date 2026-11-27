@@ -53,8 +53,8 @@ v2.0
   taskwarrior tags from service labels with ``label_template``.
 - Removed the ``Issue`` class, ``Service.ISSUE_CLASS`` and
   ``Service.get_issue_for_record``. A service now maps a record itself:
-  ``to_taskwarrior``, ``PRIORITY_MAP``, ``get_priority`` and
-  ``get_tags_from_labels`` moved from ``Issue`` to ``Service``. The methods
+  ``to_taskwarrior`` and ``get_tags_from_labels`` moved from ``Issue`` to
+  ``Service``. The methods
   which read the record now take it as their first argument.
 - Removed the ``extra`` argument. A service which computes data that is not
   part of the record adds it to the record before calling
@@ -68,6 +68,6 @@ v2.0
 - Moved ``Service.get_secret(key, login)`` to
   ``ServiceConfig.get_secret(key, login)``. A service calls
   ``self.config.get_secret("token")``.
-- Changed ``Service.get_priority`` to take the raw priority value instead of
-  the record, so a service passes the field that holds it:
-  ``self.get_priority(record.get("severity"))``.
+- Removed ``Issue.PRIORITY_MAP`` and ``Issue.get_priority``. A service which
+  maps priorities declares its own ``PRIORITY_MAP`` and looks the value up
+  itself: ``self.PRIORITY_MAP.get(value, self.config.default_priority)``.

@@ -151,11 +151,6 @@ class TestServices:
 Service should support common configuration option self.config.{option}"
             )
 
-        # get_priority() makes use of the default_priority option
-        assert (
-            re.search("default_priority", service_code)
-            or re.search("get_priority", service_code)
-        ) is not None, (
-            "\
-Service should support self.config.default_priority or use self.get_priority()"
+        assert re.search("default_priority", service_code) is not None, (
+            "Service should support self.config.default_priority"
         )

@@ -61,7 +61,7 @@ class TeamworkService(Service):
     TASK_SCHEMA = TeamworkTask
     CONFIG_SCHEMA = TeamworkConfig
 
-    PRIORITY_MAP = {"low": "L", "medium": "M", "high": "H"}
+    PRIORITY_MAP: dict[str, config.Priority] = {"low": "L", "medium": "M", "high": "H"}
 
     def __init__(
         self, config: TeamworkConfig, main_config: config.MainSectionConfig
@@ -112,10 +112,13 @@ class TeamworkService(Service):
             url=self.get_task_url(record),
             number=record["id"],
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return TeamworkTask(
             description=description,
             project=record["project-name"],
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             due=record.get("due-date"),
             entry=record.get("created-on"),
             end=None if is_open else modified,

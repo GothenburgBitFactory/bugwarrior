@@ -108,8 +108,6 @@ class YoutrackService(Service):
     TASK_SCHEMA = YoutrackTask
     CONFIG_SCHEMA = YoutrackConfig
 
-    PRIORITY_MAP: dict[str, config.Priority] = {}
-
     def __init__(
         self, config: YoutrackConfig, main_config: config.MainSectionConfig
     ) -> None:
@@ -151,7 +149,7 @@ class YoutrackService(Service):
         return YoutrackTask(
             description=description,
             project=self.get_project(record),
-            priority=self.get_priority(record.get("priority")),
+            priority=self.config.default_priority,
             tags=self.get_tags(record),
             udas=YoutrackUdas(
                 issue=self.get_issue(record),

@@ -167,11 +167,14 @@ class RedMineService(Service):
             number=record["id"],
             cls="issue",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority", {}).get("name"), self.config.default_priority
+        )
         return RedMineTask(
             description=description,
             project=self.get_project_name(record),
             annotations=[],
-            priority=self.get_priority(record.get("priority", {}).get("name")),
+            priority=priority,
             udas=RedMineUdas(
                 url=self.get_issue_url(record),
                 subject=record["subject"],

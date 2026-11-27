@@ -79,7 +79,12 @@ class ClickupService(Service):
     TASK_SCHEMA = ClickupTask
     CONFIG_SCHEMA = ClickupConfig
 
-    PRIORITY_MAP = {"urgent": "H", "high": "M", "normal": "L", "low": ""}
+    PRIORITY_MAP: dict[str, config.Priority] = {
+        "urgent": "H",
+        "high": "M",
+        "normal": "L",
+        "low": "",
+    }
 
     def __init__(
         self, config: ClickupConfig, main_config: config.MainSectionConfig
@@ -114,10 +119,13 @@ class ClickupService(Service):
         description = build_default_description(
             self.main_config, title=record["name"], url=record["url"]
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return ClickupTask(
             description=description,
             project=project,
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             due=self.parse_timestamp(record["due_date"]),
             entry=self.parse_timestamp(record["date_created"]),
             udas=ClickupUdas(

@@ -326,10 +326,13 @@ class LogseqService(Service):
             number=record["id"],
             cls="task",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return LogseqTask(
             description=description,
             project=record["graph"],
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             annotations=annotations,
             tags=self.get_tags_from_labels(record, self.get_tags_from_content(record)),
             due=deadline_date,

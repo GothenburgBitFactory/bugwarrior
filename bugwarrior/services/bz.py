@@ -85,7 +85,7 @@ class BugzillaService(Service):
     TASK_SCHEMA = BugzillaTask
     CONFIG_SCHEMA = BugzillaConfig
 
-    PRIORITY_MAP = {
+    PRIORITY_MAP: dict[str, config.Priority] = {
         "unspecified": "M",
         "low": "L",
         "medium": "M",
@@ -275,10 +275,13 @@ class BugzillaService(Service):
             number=record["id"],
             cls="issue",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
         return BugzillaTask(
             description=description,
             project=record["component"],
-            priority=self.get_priority(record.get("priority")),
+            priority=priority,
             annotations=record.get("annotations", []),
             udas=BugzillaUdas(
                 url=record["url"],

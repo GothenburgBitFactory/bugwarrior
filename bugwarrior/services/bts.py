@@ -167,9 +167,12 @@ class BTSService(Service):
             number=record["number"],
             cls="issue",
         )
+        priority = self.PRIORITY_MAP.get(
+            record.get("severity"), self.config.default_priority
+        )
         return BTSTask(
             description=description,
-            priority=self.get_priority(record.get("severity")),
+            priority=priority,
             annotations=record.get("annotations", []),
             udas=BTSUdas(
                 subject=record["subject"],
