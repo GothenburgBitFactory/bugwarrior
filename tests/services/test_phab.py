@@ -13,28 +13,26 @@ def record():
         "id": 42,
         "uri": "https://phabricator.example.com/arbitrary_username/project/issues/3",
         "title": "A phine phabricator issue",
+        "project": "PHROJECT",
+        "type": "issue",
+        "annotations": [],
     }
 
 
-@pytest.fixture
-def extra():
-    return {"type": "issue", "project": "PHROJECT", "annotations": []}
-
-
 class TestPhabricatorIssue:
-    def test_to_taskwarrior(self, service, record, extra):
+    def test_to_taskwarrior(self, service, record):
         service.import_labels_as_tags = True
 
         expected_output = {
             "phabricatorurl": record["uri"],
-            "phabricatortype": extra["type"],
+            "phabricatortype": record["type"],
             "phabricatortitle": record["title"],
             "phabricatorid": "3",
             "project": "PHROJECT",
             "priority": "M",
             "annotations": [],
         }
-        actual_output = service.to_taskwarrior(record, extra).to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

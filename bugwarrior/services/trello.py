@@ -64,12 +64,10 @@ class TrelloService(Service):
         for board in self.get_boards():
             for lst in self.get_lists(board["id"]):
                 for card in self.get_cards(lst["id"]):
-                    extra = {
-                        "boardname": board["name"],
-                        "listname": lst["name"],
-                        "annotations": self.annotations(card),
-                    }
-                    yield self.get_task_for_record(card, extra)
+                    card["boardname"] = board["name"]
+                    card["listname"] = lst["name"]
+                    card["annotations"] = self.annotations(card)
+                    yield self.get_task_for_record(card)
 
     def annotations(self, card_json: dict[str, Any]) -> list[str]:
         """A wrapper around get_comments that build the taskwarrior
@@ -151,9 +149,7 @@ class TrelloService(Service):
         url = "https://api.trello.com" + url
         return Client.json_response(requests.get(url, params=params))
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         """Return the old-style verbose description from bugwarrior."""
         return self.build_default_description(
             title=record["name"],
@@ -167,22 +163,20 @@ class TrelloService(Service):
             record, [label["name"] for label in record["labels"]]
         )
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> TrelloTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> TrelloTask:
         return TrelloTask(
-            project=extra["boardname"],
+            project=record["boardname"],
             due=record["due"],
             priority=self.config.default_priority,
             tags=self.get_tags(record),
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             udas=TrelloUdas(
                 card=record["name"],
                 cardid=record["id"],
                 cardidshort=record["idShort"],
                 description=record["desc"],
-                board=extra["boardname"],
-                list=extra["listname"],
+                board=record["boardname"],
+                list=record["listname"],
                 shortlink=record["shortLink"],
                 shorturl=record["shortUrl"],
                 url=record["url"],

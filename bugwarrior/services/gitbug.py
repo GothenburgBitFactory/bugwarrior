@@ -150,9 +150,7 @@ class GitBugService(Service):
 
             yield self.get_task_for_record(issue)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> GitBugTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> GitBugTask:
         return GitBugTask(
             project=self.config.target,
             priority=self.config.default_priority,
@@ -172,7 +170,5 @@ class GitBugService(Service):
             record, [label["name"] for label in record["labels"]]
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(title=record["title"], cls="bug")

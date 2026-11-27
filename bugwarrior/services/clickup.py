@@ -105,9 +105,7 @@ class ClickupService(Service):
             if self.is_assigned(task):
                 yield self.get_task_for_record(task)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> ClickupTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> ClickupTask:
         if not record["project"]["hidden"]:
             project = record["project"]["name"]
         else:
@@ -133,9 +131,7 @@ class ClickupService(Service):
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(title=record["name"], url=record["url"])
 
     @staticmethod

@@ -61,14 +61,14 @@ class TestRedmineHours:
         record["spent_hours"] = hours
         record["estimated_hours"] = hours
 
-        task_data = service.to_taskwarrior(record, {})
+        task_data = service.to_taskwarrior(record)
 
         data = task_data.to_task_data()
         assert data["redminespenthours"] == expected
         assert data["redmineestimatedhours"] == expected
 
     def test_absent_hours_are_empty(self, service, record):
-        data = service.to_taskwarrior(record, {})
+        data = service.to_taskwarrior(record)
 
         task_data = data.to_task_data()
         assert task_data["redminespenthours"] is None
@@ -105,7 +105,7 @@ class TestRedmineIssue:
             return arbitrary_url
 
         with mock.patch.object(service, "get_issue_url", side_effect=get_url):
-            actual_output = service.to_taskwarrior(record, {}).to_task_data()
+            actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

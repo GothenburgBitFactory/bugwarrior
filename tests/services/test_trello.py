@@ -27,8 +27,11 @@ def record():
 
 class TestTrelloIssue:
     @pytest.fixture
-    def extra(self):
-        return {"boardname": "Hyperspatial express route", "listname": "Something"}
+    def record(self, record):
+        return record | {
+            "boardname": "Hyperspatial express route",
+            "listname": "Something",
+        }
 
     @pytest.fixture
     def service(self):
@@ -46,19 +49,19 @@ class TestTrelloIssue:
         )
         return TrelloService(config, main_config)
 
-    def test_default_description(self, service, record, extra):
+    def test_default_description(self, service, record):
         """Test the generated description"""
         expected_desc = (
             "(bw)#42 - So long, and thanks for all the .. https://trello.com/c/AAaaBBbb"
         )
-        assert expected_desc == service.get_default_description(record, extra)
+        assert expected_desc == service.get_default_description(record)
 
-    def test_to_taskwarrior__project(self, service, record, extra):
+    def test_to_taskwarrior__project(self, service, record):
         """By default, the project is the board name"""
         expected_project = "Hyperspatial express route"
-        assert expected_project == service.to_taskwarrior(
-            record, extra
-        ).to_task_data().get("project", None)
+        assert expected_project == service.to_taskwarrior(record).to_task_data().get(
+            "project", None
+        )
 
 
 @pytest.fixture

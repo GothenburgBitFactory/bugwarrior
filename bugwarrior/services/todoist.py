@@ -157,19 +157,18 @@ class TodoistService(Service):
         }
 
         for issue in self.client.get_issues():
-            extra = {
-                "project": project_index.get(issue["project_id"]),
-                "section": section_index.get(issue["section_id"]),
-                "assignee": user_index.get(issue["assignee_id"]),
-                "assigner": user_index.get(issue["assigner_id"]),
-                "duration": (
-                    f"{issue['duration']['amount']} {issue['duration']['unit']}"
-                    if issue["duration"]
-                    else None
-                ),
-                "annotations": self.annotations(user_index, issue),
-            }
-            yield self.get_task_for_record(issue, extra)
+            issue["project"] = project_index.get(issue["project_id"])
+            issue["section"] = section_index.get(issue["section_id"])
+            issue["assignee"] = user_index.get(issue["assignee_id"])
+            issue["assigner"] = user_index.get(issue["assigner_id"])
+            # The raw task already has a "duration" key, so use another name.
+            issue["duration_text"] = (
+                f"{issue['duration']['amount']} {issue['duration']['unit']}"
+                if issue["duration"]
+                else None
+            )
+            issue["annotations"] = self.annotations(user_index, issue)
+            yield self.get_task_for_record(issue)
 
     # replace characters that cause escaping issues like [] and "
     # this is a workaround for https://github.com/ralphbean/taskw/issues/172
@@ -180,9 +179,7 @@ class TodoistService(Service):
             .replace("]", self.config.char_close_bracket)
         )
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> TodoistTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> TodoistTask:
         default_time = time(0, 0, 0)
         # adjust timezone to use local time for "floating" dates
         if record["due"]:
@@ -210,9 +207,9 @@ class TodoistService(Service):
         )
 
         return TodoistTask(
-            project=extra["project"],
+            project=record["project"],
             priority=self.get_priority(record),
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             tags=(
                 self.get_tags_from_labels(record, record["labels"])
                 if record["labels"]
@@ -228,18 +225,16 @@ class TodoistService(Service):
                 description=self._unescape_content(record["description"]),
                 due=todoist_due,
                 deadline=todoist_deadline,
-                duration=extra["duration"],
-                assignee=extra["assignee"],
-                assigner=extra["assigner"],
-                section=extra["section"],
+                duration=record["duration_text"],
+                assignee=record["assignee"],
+                assigner=record["assigner"],
+                section=record["section"],
                 url=record["url"],
                 parentid=record["parent_id"],
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         description = self.build_default_description(
             title=self._unescape_content(record["content"]),
             url=record["url"],

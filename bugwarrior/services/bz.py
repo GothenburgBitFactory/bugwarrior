@@ -230,10 +230,8 @@ class BugzillaService(Service):
         # Build a url for each issue
         base_url = f"{self.config.base_uri}/show_bug.cgi?id="
         for tag, issue in issues:
-            extra = {
-                "url": base_url + str(issue["id"]),
-                "annotations": self.annotations(tag, issue),
-            }
+            issue["url"] = base_url + str(issue["id"])
+            issue["annotations"] = self.annotations(tag, issue)
 
             username = self.config.username
             needinfos = [
@@ -247,14 +245,14 @@ class BugzillaService(Service):
             ]
             if needinfos:
                 last_mod = needinfos[0]["modification_date"]
-                extra["needinfo_since"] = _ensure_datetime(last_mod).isoformat()
+                issue["needinfo_since"] = _ensure_datetime(last_mod).isoformat()
 
             if issue["status"] == "ASSIGNED":
-                extra["assigned_on"] = self._get_assigned_date(issue)
+                issue["assigned_on"] = self._get_assigned_date(issue)
             else:
-                extra["assigned_on"] = None
+                issue["assigned_on"] = None
 
-            yield self.get_task_for_record(issue, extra)
+            yield self.get_task_for_record(issue)
 
     def _get_assigned_date(self, issue: dict[str, Any]) -> str | None:
         bug = self.bz.getbug(issue["id"])
@@ -266,30 +264,26 @@ class BugzillaService(Service):
                 if change["field_name"] == "status" and change["added"] == "ASSIGNED":
                     return _ensure_datetime(h["when"]).isoformat()
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> BugzillaTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> BugzillaTask:
         return BugzillaTask(
             project=record["component"],
             priority=self.get_priority(record),
-            annotations=extra.get("annotations", []),
+            annotations=record.get("annotations", []),
             udas=BugzillaUdas(
-                url=extra["url"],
+                url=record["url"],
                 summary=record["summary"],
                 bugid=record["id"],
                 status=record["status"],
                 product=record["product"],
                 component=record["component"],
-                needinfo=extra.get("needinfo_since"),
-                assignedon=extra.get("assigned_on"),
+                needinfo=record.get("needinfo_since"),
+                assignedon=record.get("assigned_on"),
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
-            title=record["summary"], url=extra["url"], number=record["id"], cls="issue"
+            title=record["summary"], url=record["url"], number=record["id"], cls="issue"
         )
 
 

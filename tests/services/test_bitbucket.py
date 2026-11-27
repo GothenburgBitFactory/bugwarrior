@@ -15,12 +15,10 @@ SERVICE_CONFIG = {
 
 @pytest.fixture
 def record():
-    return {"priority": "trivial", "id": 100, "title": "Some Title"}
-
-
-@pytest.fixture
-def extra():
     return {
+        "priority": "trivial",
+        "id": 100,
+        "title": "Some Title",
         "url": "http://hello-there.com/",
         "project": "Something",
         "annotations": ["One"],
@@ -37,16 +35,16 @@ class TestBitbucketIssue:
             )
             return make_service()
 
-    def test_to_taskwarrior(self, service, record, extra):
+    def test_to_taskwarrior(self, service, record):
         expected_output = {
-            "project": extra["project"],
+            "project": record["project"],
             "priority": service.PRIORITY_MAP[record["priority"]],
-            "annotations": extra["annotations"],
-            "bitbucketurl": extra["url"],
+            "annotations": record["annotations"],
+            "bitbucketurl": record["url"],
             "bitbucketid": record["id"],
             "bitbuckettitle": record["title"],
         }
-        actual_output = service.to_taskwarrior(record, extra).to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

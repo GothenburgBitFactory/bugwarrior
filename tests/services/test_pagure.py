@@ -20,16 +20,14 @@ def record():
         "date_created": "0",
         "tags": ["Bug", "Needs Work"],
         "comments": [],
+        "type": "issue",
+        "project_name": "repo",
+        "annotations": [],
     }
 
 
-@pytest.fixture
-def extra():
-    return {"type": "issue", "project": "repo", "annotations": []}
-
-
 class TestPagureIssue:
-    def test_to_taskwarrior(self, service, record, extra):
+    def test_to_taskwarrior(self, service, record):
         expected = {
             "annotations": [],
             "priority": "M",
@@ -42,7 +40,7 @@ class TestPagureIssue:
             "pagureid": 1,
             "paguredatecreated": datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC),
         }
-        assert service.to_taskwarrior(record, extra).to_task_data() == expected
+        assert service.to_taskwarrior(record).to_task_data() == expected
 
     @responses.activate
     def test_issues(self, service):
@@ -82,7 +80,7 @@ class TestPagureIssue:
         assert task.to_task_data() == expected
 
     def test_get_tags_from_labels_uses_legacy_tag_options(
-        self, caplog, make_service, record, extra
+        self, caplog, make_service, record
     ):
         service = make_service(import_tags=True, tag_template="pg_{{label}}")
 
@@ -93,12 +91,9 @@ class TestPagureIssue:
         assert "tag_template is deprecated in favor of label_template" in caplog.text
 
     def test_refine_record_does_not_apply_legacy_tag_template_as_field_template(
-        self, make_service, record, extra
+        self, make_service, record
     ):
         service = make_service(import_tags=True, tag_template="pg_{{label}}")
 
         assert service.config.templates == {}
-        assert service.get_task_for_record(record, extra).tags == [
-            "pg_Bug",
-            "pg_Needs_Work",
-        ]
+        assert service.get_task_for_record(record).tags == ["pg_Bug", "pg_Needs_Work"]

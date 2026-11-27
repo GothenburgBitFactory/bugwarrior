@@ -101,29 +101,26 @@ class KanboardService(Service):
 
         for task in tasks:
             task_id = task["id"]
-            extra = {}
 
             # Resolve a task's URL.
             response = self.client.get_task(task_id=task_id)
-            extra["url"] = response["url"]
+            task["url"] = response["url"]
 
             # Resolve a task's tags.
             response = self.client.get_task_tags(task_id=task_id)
-            extra["tags"] = [v for v in response.values()]
+            task["tags"] = [v for v in response.values()]
 
             # Resolve a task's comments.
-            extra["annotations"] = self.annotations(task, extra["url"])
+            task["annotations"] = self.annotations(task, task["url"])
 
-            yield self.get_task_for_record(task, extra)
+            yield self.get_task_for_record(task)
 
-    def to_taskwarrior(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> KanboardTask:
+    def to_taskwarrior(self, record: dict[str, Any]) -> KanboardTask:
         return KanboardTask(
             project=self.get_project(record),
             priority=self.get_priority(record),
-            annotations=self.get_annotations(extra),
-            tags=self.get_tags(extra),
+            annotations=self.get_annotations(record),
+            tags=self.get_tags(record),
             due=self.get_due(record),
             entry=self.get_entry(record),
             udas=KanboardUdas(
@@ -132,16 +129,14 @@ class KanboardService(Service):
                 taskdescription=self.get_task_description(record),
                 projectid=self.get_project_id(record),
                 projectname=self.get_project_name(record),
-                url=self.get_url(extra),
+                url=self.get_url(record),
             ),
         )
 
-    def get_default_description(
-        self, record: dict[str, Any], extra: dict[str, Any]
-    ) -> str:
+    def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
             title=self.get_task_title(record),
-            url=self.get_url(extra),
+            url=self.get_url(record),
             number=self.get_task_id(record),
         )
 
@@ -165,11 +160,11 @@ class KanboardService(Service):
         value = re.sub(r"[^a-zA-Z0-9]", "_", value)
         return value.strip("_")
 
-    def get_url(self, extra: dict[str, Any]) -> str:
-        return extra["url"]
+    def get_url(self, record: dict[str, Any]) -> str:
+        return record["url"]
 
-    def get_tags(self, extra: dict[str, Any]) -> list[str]:
-        return extra.get("tags", [])
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return record.get("tags", [])
 
     def get_due(self, record: dict[str, Any]) -> datetime.datetime | None:
         return self._convert_timestamp_from_field(record, "date_due")
@@ -177,8 +172,8 @@ class KanboardService(Service):
     def get_entry(self, record: dict[str, Any]) -> datetime.datetime | None:
         return self._convert_timestamp_from_field(record, "date_creation")
 
-    def get_annotations(self, extra: dict[str, Any]) -> list[str]:
-        return extra.get("annotations", [])
+    def get_annotations(self, record: dict[str, Any]) -> list[str]:
+        return record.get("annotations", [])
 
     def _convert_timestamp_from_field(
         self, record: dict[str, Any], field: str
