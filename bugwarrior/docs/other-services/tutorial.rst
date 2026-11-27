@@ -234,7 +234,7 @@ The ``get_default_description`` method must return a string representation of th
    When relevant and reasonably feasible, all services should implement the :ref:`common_configuration_options`:
 
    - ``only_if_assigned`` and ``also_unassigned``: These options are usually implemented either in the service by filtering retrieved tasks or (ideally) in the client by increasing the specificity of the api query.
-   - ``default_priority``: This is generally implemented by adding a ``PRIORITY_MAP`` class attribute to the service and using the ``get_priority`` method in ``to_taskwarrior``. When the service does not provide a relevant "priority" value, this configuration value can be assigned directly.
+   - ``default_priority``: This is generally implemented by adding a ``PRIORITY_MAP`` class attribute to the service and passing the raw priority of the record to the ``get_priority`` method in ``to_taskwarrior``. When the service does not provide a relevant "priority" value, this configuration value can be assigned directly.
    - ``add_tags``: You need not worry about this one, it is implemented automatically.
 
 8. Service Registration

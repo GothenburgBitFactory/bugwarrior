@@ -58,8 +58,7 @@ class PhabricatorService(Service):
     TASK_SCHEMA = PhabricatorTask
     CONFIG_SCHEMA = PhabricatorConfig
 
-    PRIORITY_MAP: dict[str, config.Priority | None] = {
-        "Needs Triage": None,
+    PRIORITY_MAP: dict[str, config.Priority] = {
         "Unbreak Now!": "H",
         "High": "H",
         "Normal": "M",
@@ -227,7 +226,7 @@ class PhabricatorService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> PhabricatorTask:
         return PhabricatorTask(
             project=record["project"],
-            priority=self.priority(record),
+            priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
             udas=PhabricatorUdas(
                 title=record["title"],
@@ -243,10 +242,4 @@ class PhabricatorService(Service):
             url=record["uri"],
             number=record["uri"].split("/")[-1],
             cls=record["type"],
-        )
-
-    def priority(self, record: dict[str, Any]) -> config.Priority:
-        return (
-            self.PRIORITY_MAP.get(record.get("priority", ""))
-            or self.config.default_priority
         )

@@ -193,11 +193,9 @@ class Service(abc.ABC):
 
         return tags
 
-    def get_priority(self, record: dict[str, Any]) -> schema.Priority:
-        """Return the priority of this record, or the default_priority option."""
-        return self.PRIORITY_MAP.get(
-            record.get("priority"), self.config.default_priority
-        )
+    def get_priority(self, value: Any) -> schema.Priority:
+        """Map a service priority to a Taskwarrior one, or use default_priority."""
+        return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
     def build_default_description(
         self, title: str = "", url: str = "", number: str | int = "", cls: str = "issue"
