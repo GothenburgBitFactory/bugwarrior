@@ -568,12 +568,9 @@ class ForgejoUdas(Udas):
 
     id: Numeric = Field(title="Forgejo Internal ID")
     number: Numeric = Field(title="Forgejo Issue/PR #")
-    assignees: list[str] = Field(title="Forgejo Assignees", default_factory=list)
-    # TODO: This probably has to include comments
-    body: String = Field(title="Forgejo Issue/PR Body")
-    comments: list[str] = Field(title="Forgejo Comments", default_factory=list)
+    assignees: list[str] = Field(title="Forgejo Assignees")
     createdat: Date = Field(title="Forgejo Created")
-    labels: list[str] = Field(title="Forgejo Labels", default_factory=list)
+    labels: list[str] = Field(title="Forgejo Labels")
     milestone: String = Field(title="Forgejo Milestone")
     repository: String = Field(title="Forgejo Repository")
     state: String = Field(title="Forgejo Issue/PR State")
@@ -586,14 +583,11 @@ class ForgejoUdas(Udas):
     basebranch: String = Field(title="Forgejo Base Branch")
     mergedat: Date = Field(title="Forgejo Merged")
     mergeable: String = Field(title="Forgejo PR Mergeable")
-    reviewcomments: list[str] = Field(
-        title="Forgejo Review Comments", default_factory=list
+    requestedreviewers: String = Field(
+        title="Forgejo Requested Reviewers"
     )
-    requestedreviewers: list[str] = Field(
-        title="Forgejo Requested Reviewers", default_factory=list
-    )
-    requestedreviewerteams: list[str] = Field(
-        title="Forgejo Requested Reviewer Teams", default_factory=list
+    requestedreviewerteams: String = Field(
+        title="Forgejo Requested Reviewer Teams"
     )
 
 
@@ -871,8 +865,16 @@ class ForgejoIssueImpl(Issue):
         if mergeable is not None:
             mergeable = str(mergeable)
 
+        annotations: list[ForgejoIssueComment | ForgejoPrReviewComment] =[]
+        annotations.extend(self.parsed.comments)
+        annotations.extend(self.parsed.pr_review_comments or [])
+        annotations.sort(key=lambda c: c.created_at)
+        annotations: list[str] = [c.body for c in annotations]
+        annotations = [self.parsed.body] + annotations
+        annotations = [s.replace("\r\n", "\n").strip() for s in annotations]
+
         return ForgejoTask(
-            annotations=[],
+            annotations=annotations,
             description=self.get_default_description(),
             due=self.parsed.due_date,
             end=self.parsed.closed_at,
@@ -883,11 +885,9 @@ class ForgejoIssueImpl(Issue):
             udas=ForgejoUdas(
                 id=self.parsed.id,
                 number=self.parsed.number,
-                assignees=[a.login for a in self.parsed.assignees or []],
-                body=self.parsed.body.replace("\r\n", "\n").strip(),
-                comments=[c.body for c in self.parsed.comments],
+                assignees=",".join(a.login for a in self.parsed.assignees or []),
                 createdat=self.parsed.created_at,
-                labels=[label.name for label in self.parsed.labels],
+                labels=",".join(label.name for label in self.parsed.labels),
                 milestone=milestone,
                 repository=self.parsed.repository.full_name,
                 state=str(self.parsed.state),
@@ -900,13 +900,12 @@ class ForgejoIssueImpl(Issue):
                 basebranch=basebranch,
                 mergedat=self.parsed.pr_merged_at,
                 mergeable=mergeable,
-                reviewcomments=[c.body for c in self.parsed.pr_review_comments or []],
-                requestedreviewers=[
+                requestedreviewers=",".join(
                     r.login for r in self.parsed.pr_requested_reviewers or []
-                ],
-                requestedreviewerteams=[
+                ),
+                requestedreviewerteams=",".join(
                     t.name for t in self.parsed.pr_requested_reviewers_teams or []
-                ],
+                ),
             ),
         )
 
