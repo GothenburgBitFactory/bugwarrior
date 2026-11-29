@@ -564,7 +564,7 @@ class ForgejoUdas(Udas):
     """Service-specific UDAs contributed by Forgejo"""
 
     PREFIX = "forgejo"
-    UNIQUE_KEY = ("url", "type")  # TODO: double check this
+    UNIQUE_KEY = ("api_url", "type")
 
     id: Numeric = Field(title="Forgejo Internal ID")
     number: Numeric = Field(title="Forgejo Issue/PR #")
