@@ -39,6 +39,7 @@ import typing_extensions
 
 from bugwarrior import config
 from bugwarrior.services import Client, Issue, Service
+from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)  # pylint: disable-msg=C0103
 
@@ -327,109 +328,6 @@ class ForgejoPullRequest(BaseModel):
     head: ForgejoPrBranchInfo
 
 
-class ForgejoProcessedIssue(BaseModel):
-    id: int
-    number: int
-    assignees: list[ForgejoUser] | None = None
-    body: str
-    closed_at: datetime | None = None
-    created_at: datetime
-    due_date: datetime | None = None
-    labels: list[ForgejoLabel]
-    milestone: ForgejoMilestone | None = None
-    repository: ForgejoRepositoryMeta
-    state: ForgejoIssueState
-    title: str
-    updated_at: datetime | None
-    api_url: str
-    html_url: str
-    user: ForgejoUser
-    comments: list[ForgejoIssueComment]
-    is_pull_request: bool
-    is_draft_pr: bool
-    pr_review_comments: list[ForgejoPrReviewComment] | None
-    pr_base_branch: ForgejoPrBranchInfo | None
-    pr_merged_at: datetime | None
-    pr_is_mergeable: bool | None
-    pr_requested_reviewers: list[ForgejoUser]
-    pr_requested_reviewers_teams: list[ForgejoTeam]
-
-    @staticmethod
-    def from_issue(
-        issue: ForgejoIssue, comments: list[ForgejoIssueComment] | None
-    ) -> "ForgejoProcessedIssue":
-        return ForgejoProcessedIssue(
-            id=issue.id,
-            number=issue.number,
-            assignees=issue.assignees,
-            body=issue.body,
-            closed_at=issue.closed_at,
-            created_at=issue.created_at,
-            due_date=issue.due_date,
-            labels=issue.labels,
-            milestone=issue.milestone,
-            repository=issue.repository,
-            state=issue.state,
-            title=issue.title,
-            updated_at=issue.updated_at,
-            api_url=issue.url,
-            html_url=issue.html_url,
-            user=issue.user,
-            comments=comments or [],
-            is_pull_request=False,
-            is_draft_pr=False,
-            pr_review_comments=None,
-            pr_base_branch=None,
-            pr_merged_at=None,
-            pr_is_mergeable=None,
-            pr_requested_reviewers=[],
-            pr_requested_reviewers_teams=[],
-        )
-
-    @staticmethod
-    def from_pull_request(
-        issue: ForgejoIssue,
-        pr: ForgejoPullRequest,
-        comments: list[ForgejoIssueComment],
-        review_comments: list[ForgejoPrReviewComment],
-    ) -> "ForgejoProcessedIssue":
-        return ForgejoProcessedIssue(
-            id=issue.id,
-            number=issue.number,
-            assignees=issue.assignees,
-            body=issue.body,
-            closed_at=issue.closed_at,
-            created_at=issue.created_at,
-            due_date=issue.due_date,
-            labels=issue.labels,
-            milestone=issue.milestone,
-            repository=issue.repository,
-            state=issue.state,
-            title=issue.title,
-            updated_at=issue.updated_at,
-            api_url=issue.url,
-            html_url=issue.html_url,
-            user=issue.user,
-            comments=comments,
-            is_pull_request=True,
-            is_draft_pr=pr.draft,
-            pr_review_comments=review_comments,
-            pr_base_branch=pr.base,
-            pr_merged_at=pr.merged_at,
-            pr_is_mergeable=pr.mergeable,
-            pr_requested_reviewers=pr.requested_reviewers,
-            pr_requested_reviewers_teams=pr.requested_reviewers_teams,
-        )
-
-    @property
-    def is_merged_pr(self) -> bool:
-        return self.pr_merged_at is not None
-
-    @property
-    def type(self) -> str:
-        return "pull_request" if self.is_pull_request else "issue"
-
-
 INCOMPATIBLE_WITH_QUERY = [
     "include_user_repos",
     "include_assigned_issues",
@@ -662,6 +560,150 @@ class ForgejoConfig(config.ServiceConfig):
         return self.include_user_repos and issue.repository.owner == self.login
 
 
+class ForgejoUdas(Udas):
+    """Service-specific UDAs contributed by Forgejo"""
+
+    PREFIX = "forgejo"
+    UNIQUE_KEY = ("url", "type")  # TODO: double check this
+
+    id: Numeric = Field(title="Forgejo Internal ID")
+    number: Numeric = Field(title="Forgejo Issue/PR #")
+    assignees: list[str] = Field(title="Forgejo Assignees", default_factory=list)
+    # TODO: This probably has to include comments
+    body: String = Field(title="Forgejo Issue/PR Body")
+    comments: list[str] = Field(title="Forgejo Comments", default_factory=list)
+    createdat: Date = Field(title="Forgejo Created")
+    labels: list[str] = Field(title="Forgejo Labels", default_factory=list)
+    milestone: String = Field(title="Forgejo Milestone")
+    repository: String = Field(title="Forgejo Repository")
+    state: String = Field(title="Forgejo Issue/PR State")
+    updatedat: Date = Field(title="Forgejo Updated")
+    apiurl: String = Field(title="Forgejo API URL")
+    htmlurl: String = Field(title="Forgejo HTML URL")
+    user: String = Field(title="Forgejo User")
+    type: String = Field(title="Forgejo Type")
+    draftpr: String = Field(title="Forgejo Draft PR")
+    basebranch: String = Field(title="Forgejo Base Branch")
+    mergedat: Date = Field(title="Forgejo Merged")
+    mergeable: String = Field(title="Forgejo PR Mergeable")
+    reviewcomments: list[str] = Field(
+        title="Forgejo Review Comments", default_factory=list
+    )
+    requestedreviewers: list[str] = Field(
+        title="Forgejo Requested Reviewers", default_factory=list
+    )
+    requestedreviewerteams: list[str] = Field(
+        title="Forgejo Requested Reviewer Teams", default_factory=list
+    )
+
+
+class ForgejoTask(Task):
+    udas: ForgejoUdas
+
+
+class ForgejoProcessedIssue(BaseModel):
+    id: int
+    number: int
+    assignees: list[ForgejoUser] | None = None
+    body: str
+    closed_at: datetime | None = None
+    created_at: datetime
+    due_date: datetime | None = None
+    labels: list[ForgejoLabel]
+    milestone: ForgejoMilestone | None = None
+    repository: ForgejoRepositoryMeta
+    state: ForgejoIssueState
+    title: str
+    updated_at: datetime | None
+    api_url: str
+    html_url: str
+    user: ForgejoUser
+    comments: list[ForgejoIssueComment]
+    is_pull_request: bool
+    is_draft_pr: bool
+    pr_review_comments: list[ForgejoPrReviewComment] | None
+    pr_base_branch: ForgejoPrBranchInfo | None
+    pr_merged_at: datetime | None
+    pr_is_mergeable: bool | None
+    pr_requested_reviewers: list[ForgejoUser]
+    pr_requested_reviewers_teams: list[ForgejoTeam]
+
+    @staticmethod
+    def from_issue(
+        issue: ForgejoIssue, comments: list[ForgejoIssueComment] | None
+    ) -> "ForgejoProcessedIssue":
+        return ForgejoProcessedIssue(
+            id=issue.id,
+            number=issue.number,
+            assignees=issue.assignees,
+            body=issue.body,
+            closed_at=issue.closed_at,
+            created_at=issue.created_at,
+            due_date=issue.due_date,
+            labels=issue.labels,
+            milestone=issue.milestone,
+            repository=issue.repository,
+            state=issue.state,
+            title=issue.title,
+            updated_at=issue.updated_at,
+            api_url=issue.url,
+            html_url=issue.html_url,
+            user=issue.user,
+            comments=comments or [],
+            is_pull_request=False,
+            is_draft_pr=False,
+            pr_review_comments=None,
+            pr_base_branch=None,
+            pr_merged_at=None,
+            pr_is_mergeable=None,
+            pr_requested_reviewers=[],
+            pr_requested_reviewers_teams=[],
+        )
+
+    @staticmethod
+    def from_pull_request(
+        issue: ForgejoIssue,
+        pr: ForgejoPullRequest,
+        comments: list[ForgejoIssueComment],
+        review_comments: list[ForgejoPrReviewComment],
+    ) -> "ForgejoProcessedIssue":
+        return ForgejoProcessedIssue(
+            id=issue.id,
+            number=issue.number,
+            assignees=issue.assignees,
+            body=issue.body,
+            closed_at=issue.closed_at,
+            created_at=issue.created_at,
+            due_date=issue.due_date,
+            labels=issue.labels,
+            milestone=issue.milestone,
+            repository=issue.repository,
+            state=issue.state,
+            title=issue.title,
+            updated_at=issue.updated_at,
+            api_url=issue.url,
+            html_url=issue.html_url,
+            user=issue.user,
+            comments=comments,
+            is_pull_request=True,
+            is_draft_pr=pr.draft,
+            pr_review_comments=review_comments,
+            pr_base_branch=pr.base,
+            pr_merged_at=pr.merged_at,
+            pr_is_mergeable=pr.mergeable,
+            pr_requested_reviewers=pr.requested_reviewers,
+            pr_requested_reviewers_teams=pr.requested_reviewers_teams,
+        )
+
+    @property
+    def is_merged_pr(self) -> bool:
+        return self.pr_merged_at is not None
+
+    @property
+    def type(self) -> str:
+        return "pull_request" if self.is_pull_request else "issue"
+
+
 class ForgejoClient(Client):
     """Builds Forgejo API strings
     Args:
@@ -797,44 +839,11 @@ class ForgejoClient(Client):
 
         return {
             part.split("; ")[1][5:-1]: part.split("; ")[0][1:-1]
-                for part in field.split(", ")
+            for part in field.split(", ")
         }
 
 
 class ForgejoIssueImpl(Issue):
-    TITLE = "forgejotitle"
-    BODY = "forgejobody"
-    DRAFT = "forgejodraft"
-    CREATED_AT = "forgejocreatedon"
-    UPDATED_AT = "forgejoupdatedat"
-    CLOSED_AT = "forgejoclosedon"
-    MILESTONE = "forgejomilestone"
-    URL = "forgejourl"
-    REPO = "forgejorepo"
-    TYPE = "forgejotype"
-    NUMBER = "forgejonumber"
-    USER = "forgejouser"
-    NAMESPACE = "forgejonamespace"
-    STATE = "forgejostate"
-
-    UNIQUE_KEY = (URL, TYPE)
-    UDAS = {
-        TITLE: {"type": "string", "label": "Forgejo Title"},
-        BODY: {"type": "string", "label": "Forgejo Body"},
-        DRAFT: {"type": "numeric", "label": "Forgejo Draft"},
-        CREATED_AT: {"type": "date", "label": "Forgejo Created"},
-        UPDATED_AT: {"type": "date", "label": "Forgejo Updated"},
-        CLOSED_AT: {"type": "date", "label": "Forgejo Closed"},
-        MILESTONE: {"type": "string", "label": "Forgejo Milestone"},
-        REPO: {"type": "string", "label": "Forgejo Repo Slug"},
-        URL: {"type": "string", "label": "Forgejo URL"},
-        TYPE: {"type": "string", "label": "Forgejo Type"},
-        NUMBER: {"type": "numeric", "label": "Forgejo Issue/PR #"},
-        USER: {"type": "string", "label": "Forgejo User"},
-        NAMESPACE: {"type": "string", "label": "Forgejo Namespace"},
-        STATE: {"type": "string", "label": "Forgejo State"},
-    }
-
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.parsed = ForgejoProcessedIssue(**self.record)
@@ -847,44 +856,59 @@ class ForgejoIssueImpl(Issue):
         labels = [label.name for label in self.parsed.labels]
         return self.get_tags_from_labels(labels)
 
-    def to_taskwarrior(self) -> dict:
+    def to_taskwarrior(self) -> Task:
         milestone = self.parsed.milestone
         if milestone is not None:
             milestone = milestone.title
 
-        body = self.parsed.body
-        if body:
-            body = body.replace("\r\n", "\n").strip()
+        status = "completed" if self.parsed.closed_at is not None else "pending"
 
-        if len(body) < 1:
-            body = "No annotation was provided."
+        basebranch = self.parsed.pr_base_branch
+        if basebranch is not None:
+            basebranch = f"{basebranch.repo}/{basebranch.ref}"
 
-        created = self.parsed.created_at
-        updated = self.parsed.updated_at
-        closed = self.parsed.closed_at
+        mergeable = self.parsed.pr_is_mergeable
+        if mergeable is not None:
+            mergeable = str(mergeable)
 
-        return {
-            "project": self.extra["project"],
-            "priority": self.config.default_priority,
-            "annotations": self.extra.get("annotations", []),
-            "tags": self.get_tags(),
-            "entry": created,
-            "end": closed,
-            self.DRAFT: 1 if self.parsed.is_draft_pr else 0,
-            self.URL: self.parsed.html_url,
-            self.REPO: self.parsed.repository.full_name,
-            self.TYPE: self.parsed.type,
-            self.USER: self.parsed.user.login,
-            self.TITLE: self.parsed.title,
-            self.BODY: body,
-            self.MILESTONE: milestone,
-            self.NUMBER: self.parsed.number,
-            self.CREATED_AT: created,
-            self.UPDATED_AT: updated,
-            self.CLOSED_AT: closed,
-            self.NAMESPACE: self.parsed.repository.owner,  # self.extra['namespace'],
-            self.STATE: self.parsed.state,
-        }
+        return ForgejoTask(
+            annotations=[],
+            description=self.get_default_description(),
+            due=self.parsed.due_date,
+            end=self.parsed.closed_at,
+            priority=self.config.default_priority,
+            project=self.parsed.repository.name,
+            status=status,
+            tags=self.get_tags(),
+            udas=ForgejoUdas(
+                id=self.parsed.id,
+                number=self.parsed.number,
+                assignees=[a.login for a in self.parsed.assignees or []],
+                body=self.parsed.body.replace("\r\n", "\n").strip(),
+                comments=[c.body for c in self.parsed.comments],
+                createdat=self.parsed.created_at,
+                labels=[label.name for label in self.parsed.labels],
+                milestone=milestone,
+                repository=self.parsed.repository.full_name,
+                state=str(self.parsed.state),
+                updatedat=self.parsed.updated_at,
+                apiurl=self.parsed.api_url,
+                htmlurl=self.parsed.html_url,
+                user=self.parsed.user.login,
+                type="pull_request" if self.parsed.is_pull_request else "issue",
+                draftpr=str(self.parsed.is_draft_pr),
+                basebranch=basebranch,
+                mergedat=self.parsed.pr_merged_at,
+                mergeable=mergeable,
+                reviewcomments=[c.body for c in self.parsed.pr_review_comments or []],
+                requestedreviewers=[
+                    r.login for r in self.parsed.pr_requested_reviewers or []
+                ],
+                requestedreviewerteams=[
+                    t.name for t in self.parsed.pr_requested_reviewers_teams or []
+                ],
+            ),
+        )
 
     def get_default_description(self) -> str:
         return self.build_default_description(
@@ -896,7 +920,7 @@ class ForgejoIssueImpl(Issue):
 
 
 class ForgejoService(Service):
-    ISSUE_CLASS = ForgejoIssue
+    ISSUE_CLASS = ForgejoIssueImpl
     CONFIG_SCHEMA = ForgejoConfig
     CONFIG_PREFIX = "forgejo"
     API_VERSION = 1
@@ -980,8 +1004,11 @@ class ForgejoService(Service):
         return self.filter_repo_name(repo.full_name)
 
     def filter_repo_name(self, full_name: str) -> bool:
-        if self.parsed_config.exclude_repos and full_name in self.parsed_config.exclude_repos:
-                return False
+        if (
+            self.parsed_config.exclude_repos
+            and full_name in self.parsed_config.exclude_repos
+        ):
+            return False
 
         if self.parsed_config.include_repos:
             return full_name in self.parsed_config.include_repos
@@ -1165,7 +1192,7 @@ class ForgejoService(Service):
 
         return list(issues.values())
 
-    def issues(self) -> Generator[ForgejoIssue]:
+    def issues(self) -> Generator[Task]:
         issues = self._get_issues()
 
         issues = [
@@ -1173,17 +1200,5 @@ class ForgejoService(Service):
         ]
 
         for issue in issues:
-            projectName = issue.repository.name
-
             issue_obj = self.get_issue_for_record(issue.model_dump())
-            if self.parsed_config.project_owner_prefix:
-                projectName = issue.repository.owner + "." + projectName
-            extra = {
-                "project": projectName,
-                "type": "pull_request" if "pull_request" in issue else "issue",
-                "annotations": ["#" + locale_str(issue.number) + " - " + issue.title],
-                # TODO: user login or repo owner?
-                "namespace": self.parsed_config.login,
-            }
-            issue_obj.extra.update(extra)
-            yield issue_obj
+            yield issue_obj.to_taskwarrior()
