@@ -568,9 +568,9 @@ class ForgejoUdas(Udas):
 
     id: Numeric = Field(title="Forgejo Internal ID")
     number: Numeric = Field(title="Forgejo Issue/PR #")
-    assignees: list[str] = Field(title="Forgejo Assignees")
+    assignees: String = Field(title="Forgejo Assignees")
     createdat: Date = Field(title="Forgejo Created")
-    labels: list[str] = Field(title="Forgejo Labels")
+    labels: String = Field(title="Forgejo Labels")
     milestone: String = Field(title="Forgejo Milestone")
     repository: String = Field(title="Forgejo Repository")
     state: String = Field(title="Forgejo Issue/PR State")
