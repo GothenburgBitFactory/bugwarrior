@@ -127,6 +127,13 @@ filterwarnings = [
     # taskw still uses deprecated distutils version classes; show the warning
     # without failing the suite.
     "default::DeprecationWarning:taskw",
+    # kitchen (a taskw dependency) has invalid escape sequences. Python warns
+    # when it compiles kitchen, which uv does on first import. Python 3.11
+    # raises DeprecationWarning, 3.12+ raises SyntaxWarning. Compile warnings
+    # carry the file path as module, hence the path regex. Python 3.14
+    # rewords the message, hence the leading ".*".
+    'ignore:.*invalid escape sequence:DeprecationWarning:.*/kitchen/',
+    'ignore:.*invalid escape sequence:SyntaxWarning:.*/kitchen/',
 ]
 
 [tool.setuptools.packages.find]
