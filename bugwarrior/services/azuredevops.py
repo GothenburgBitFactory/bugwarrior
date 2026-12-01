@@ -131,7 +131,8 @@ class AzureDevopsTask(Task):
 
 
 class AzureDevopsIssue(Issue):
-    PRIORITY_MAP: dict[str, config.Priority] = {"1": "H", "2": "M", "3": "L", "4": "L"}
+    # The API returns the priority as an integer.
+    PRIORITY_MAP: dict[int, config.Priority] = {1: "H", 2: "M", 3: "L", 4: "L"}
 
     def get_priority(self) -> config.Priority:
         value = self.record["fields"].get(
