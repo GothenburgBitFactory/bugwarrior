@@ -181,6 +181,18 @@ def test_boolean_numeric_uda_is_accepted_by_taskwarrior(config_environment, flag
     assert task["samplenumber"] == int(flag)
 
 
+def test_date_field_accepts_a_date():
+    task = SampleTask(udas=sample_udas(), due=datetime.date(2024, 1, 1))
+
+    assert task.due == datetime.datetime(2024, 1, 1, tzinfo=datetime.UTC)
+
+
+def test_date_field_rejects_an_unsupported_type():
+    # A raw TypeError would escape the handlers which report a ValidationError.
+    with pytest.raises(ValidationError):
+        SampleTask(udas=sample_udas(), due=1704067200)
+
+
 def test_base_udas_has_no_udas():
     assert Udas.serialize() == {}
 
