@@ -66,7 +66,7 @@ class UdaType:
 
 
 String = Annotated[str | None, UdaType("string")]
-Numeric = Annotated[int | float | bool | None, UdaType("numeric")]
+Numeric = Annotated[int | float | None, UdaType("numeric")]
 Date = Annotated[
     datetime.datetime | datetime.date | None,
     UdaType("date"),
