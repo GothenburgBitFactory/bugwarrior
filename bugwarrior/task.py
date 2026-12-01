@@ -20,12 +20,20 @@ from pydantic import (
 from bugwarrior.config.schema import Priority as ConfigPriority
 
 
-def coerce_datetime(value: str | datetime.datetime | None) -> datetime.datetime | None:
+def coerce_datetime(
+    value: str | datetime.datetime | datetime.date | None,
+) -> datetime.datetime | None:
     if value is None or value == "":
         return None
     if isinstance(value, datetime.datetime):
         return value.replace(microsecond=0)
-    parsed = parse_date(value)
+    if isinstance(value, datetime.date):
+        return datetime.datetime.combine(value, datetime.time(), tzinfo=datetime.UTC)
+    try:
+        parsed = parse_date(value)
+    except TypeError as e:
+        # pydantic reports a ValueError as a validation error, not a TypeError.
+        raise ValueError(f"cannot read a date from {type(value).__name__}") from e
     if not parsed.tzinfo:
         parsed = parsed.replace(tzinfo=datetime.UTC)
     return parsed.replace(microsecond=0)
