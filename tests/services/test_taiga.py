@@ -26,17 +26,15 @@ def record():
 
 class TestTaigaIssue:
     def test_to_taskwarrior(self, service, record):
-        extra = {
-            "project": "awesome",
-            "annotations": [
-                # TODO - test annotations?
-            ],
-            "url": "this is a url",
-        }
+        record["project_slug"] = "awesome"
+        record["annotations"] = [
+            # TODO - test annotations?
+        ]
+        record["url"] = "this is a url"
 
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record).to_task_data()
         expected = {
+            "description": "(bw)Is#40 - this is a title .. this is a url",
             "annotations": [],
             "priority": "M",
             "project": "awesome",

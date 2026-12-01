@@ -10,7 +10,12 @@ import requests
 
 from bugwarrior import config
 from bugwarrior.config import Priority
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -66,7 +71,11 @@ class BTSTask(Task):
     udas: BTSUdas
 
 
-class BTSIssue(Issue):
+class BTSService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = BTSTask
+    CONFIG_SCHEMA = BTSConfig
+
     PRIORITY_MAP: dict[str, Priority] = {
         "wishlist": "L",
         "minor": "L",
@@ -76,41 +85,6 @@ class BTSIssue(Issue):
         "grave": "H",
         "critical": "H",
     }
-
-    def to_taskwarrior(self) -> BTSTask:
-        return BTSTask(
-            priority=self.get_priority(),
-            annotations=self.extra.get("annotations", []),
-            udas=BTSUdas(
-                subject=self.record["subject"],
-                url=self.record["url"],
-                number=self.record["number"],
-                package=self.record["package"],
-                source=self.record["source"],
-                forwarded=self.record["forwarded"],
-                status=self.record["status"],
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["subject"],
-            url=self.record["url"],
-            number=self.record["number"],
-            cls="issue",
-        )
-
-    def get_priority(self) -> config.Priority:
-        return self.PRIORITY_MAP.get(
-            self.record.get("severity", ""), self.config.default_priority
-        )
-
-
-class BTSService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = BTSIssue
-    TASK_SCHEMA = BTSTask
-    CONFIG_SCHEMA = BTSConfig
 
     def _record_for_bug(self, bug: debianbts.Bugreport) -> dict[str, Any]:
         return {
@@ -132,7 +106,7 @@ class BTSService(Service):
         return Client.json_response(resp)
 
     def annotations(self, issue: dict[str, Any]) -> list[str]:
-        return self.build_annotations([], issue["url"])
+        return build_annotations(self.main_config, [], issue["url"])
 
     def issues(self) -> Iterator[Task]:
         # Initialise empty list of bug numbers
@@ -182,5 +156,31 @@ class BTSService(Service):
         log.debug(" Pruned down to %i.", len(issues))
 
         for issue in issues:
-            extra = {"annotations": self.annotations(issue)}
-            yield self.get_task_for_record(issue, extra)
+            issue["annotations"] = self.annotations(issue)
+            yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> BTSTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["number"],
+            cls="issue",
+        )
+        priority = self.PRIORITY_MAP.get(
+            record.get("severity"), self.config.default_priority
+        )
+        return BTSTask(
+            description=description,
+            priority=priority,
+            annotations=record.get("annotations", []),
+            udas=BTSUdas(
+                subject=record["subject"],
+                url=record["url"],
+                number=record["number"],
+                package=record["package"],
+                source=record["source"],
+                forwarded=record["forwarded"],
+                status=record["status"],
+            ),
+        )

@@ -18,7 +18,7 @@ import googleapiclient.discovery
 from pydantic import Field
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -57,7 +57,15 @@ class GmailTask(Task):
     udas: GmailUdas
 
 
-class GmailIssue(Issue):
+class GmailService(Service):
+    APPLICATION_NAME = "Bugwarrior Gmail Service"
+    SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+
+    API_VERSION = 2.0
+    TASK_SCHEMA = GmailTask
+    CONFIG_SCHEMA = GmailConfig
+    AUTHENTICATION_LOCK = multiprocessing.Lock()
+
     EXCLUDE_LABELS = [
         "IMPORTANT",
         "CATEGORY_PERSONAL",
@@ -66,55 +74,6 @@ class GmailIssue(Issue):
         "CATEGORY_FORUMS",
         "SENT",
     ]
-
-    def to_taskwarrior(self) -> GmailTask:
-        return GmailTask(
-            annotations=self.get_annotations(),
-            entry=self.get_entry(),
-            tags=[
-                label
-                for label in self.extra["labels"]
-                if label not in self.EXCLUDE_LABELS
-            ],
-            priority=self.config.default_priority,
-            udas=GmailUdas(
-                threadid=self.record["id"],
-                subject=self.extra["subject"],
-                url=self.extra["url"],
-                lastsender=self.extra["last_sender_name"],
-                lastsenderaddr=self.extra["last_sender_address"],
-                lastmessageid=self.extra["last_message_id"],
-                snippet=self.extra["snippet"],
-                labels=" ".join(sorted(self.extra["labels"])),
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.extra["subject"],
-            url=self.extra["url"],
-            number=self.record["id"],
-            cls="issue",
-        )
-
-    def get_annotations(self) -> list[str]:
-        return self.extra.get("annotations", [])
-
-    def get_entry(self) -> datetime:
-        # internal_date is in milliseconds, convert to seconds and create UTC datetime
-        timestamp_seconds = int(self.extra["internal_date"]) / 1000
-        return datetime.fromtimestamp(timestamp_seconds, tz=UTC)
-
-
-class GmailService(Service):
-    APPLICATION_NAME = "Bugwarrior Gmail Service"
-    SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
-
-    API_VERSION = 2.0
-    ISSUE_CLASS = GmailIssue
-    TASK_SCHEMA = GmailTask
-    CONFIG_SCHEMA = GmailConfig
-    AUTHENTICATION_LOCK = multiprocessing.Lock()
 
     def __init__(
         self, config: GmailConfig, main_config: config.MainSectionConfig
@@ -209,17 +168,55 @@ class GmailService(Service):
 
         return threads
 
-    def annotations(self, extra: dict[str, Any]) -> list[str]:
-        return self.build_annotations(
-            [(extra["last_sender_name"], extra["subject"])], extra["url"]
+    def annotations(self, record: dict[str, Any]) -> list[str]:
+        return build_annotations(
+            self.main_config,
+            [(record["last_sender_name"], record["subject"])],
+            record["url"],
         )
 
     def issues(self) -> Iterator[Task]:
         labels = self.get_labels()
         for thread in self.get_threads():
-            extra = thread_extras(thread, labels)
-            extra["annotations"] = self.annotations(extra)
-            yield self.get_task_for_record(thread, extra)
+            thread.update(thread_extras(thread, labels))
+            thread["annotations"] = self.annotations(thread)
+            yield self.get_task_for_record(thread)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> GmailTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
+        )
+        return GmailTask(
+            description=description,
+            annotations=self.get_annotations(record),
+            entry=self.get_entry(record),
+            tags=[
+                label for label in record["labels"] if label not in self.EXCLUDE_LABELS
+            ],
+            priority=self.config.default_priority,
+            udas=GmailUdas(
+                threadid=record["id"],
+                subject=record["subject"],
+                url=record["url"],
+                lastsender=record["last_sender_name"],
+                lastsenderaddr=record["last_sender_address"],
+                lastmessageid=record["last_message_id"],
+                snippet=record["last_message_snippet"],
+                labels=" ".join(sorted(record["labels"])),
+            ),
+        )
+
+    def get_annotations(self, record: dict[str, Any]) -> list[str]:
+        return record.get("annotations", [])
+
+    def get_entry(self, record: dict[str, Any]) -> datetime:
+        # internal_date is in milliseconds, convert to seconds and create UTC datetime
+        timestamp_seconds = int(record["internal_date"]) / 1000
+        return datetime.fromtimestamp(timestamp_seconds, tz=UTC)
 
 
 def thread_extras(thread: dict[str, Any], labels: dict[str, str]) -> dict[str, Any]:
@@ -231,7 +228,8 @@ def thread_extras(thread: dict[str, Any], labels: dict[str, str]) -> dict[str, A
         "last_sender_address": address,
         "last_sender_name": name,
         "last_message_id": last_message_id,
-        "snippet": thread_snippet(thread),
+        # The Gmail thread already has its own "snippet" key.
+        "last_message_snippet": thread_snippet(thread),
         "subject": thread_subject(thread),
         "url": thread_url(thread),
     }

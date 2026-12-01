@@ -40,9 +40,8 @@ class TestGitBugIssue:
         return service
 
     def test_to_taskwarrior(self, service, record):
-        issue = service.get_issue_for_record(record, {})
-
         expected = {
+            "description": "(bw)Bug# - Some Issue",
             "annotations": [],
             "entry": datetime(
                 2022, 5, 5, 23, 6, 52, tzinfo=timezone(timedelta(seconds=-14400))
@@ -55,7 +54,7 @@ class TestGitBugIssue:
             "project": "unspecified",
             "tags": [],
         }
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record).to_task_data()
 
         assert actual == expected
 

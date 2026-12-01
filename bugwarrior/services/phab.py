@@ -1,13 +1,14 @@
 from collections.abc import Iterator
 import logging
 import typing
+from typing import Any
 
 import phabricator
 import pydantic
 from pydantic import Field
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service, build_default_description
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -52,50 +53,18 @@ class PhabricatorTask(Task):
     udas: PhabricatorUdas
 
 
-class PhabricatorIssue(Issue):
-    PRIORITY_MAP: dict[str, config.Priority | None] = {
-        "Needs Triage": None,
+class PhabricatorService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = PhabricatorTask
+    CONFIG_SCHEMA = PhabricatorConfig
+
+    PRIORITY_MAP: dict[str, config.Priority] = {
         "Unbreak Now!": "H",
         "High": "H",
         "Normal": "M",
         "Low": "L",
         "Wishlist": "L",
     }
-
-    def to_taskwarrior(self) -> PhabricatorTask:
-        return PhabricatorTask(
-            project=self.extra["project"],
-            priority=self.priority,
-            annotations=self.extra.get("annotations", []),
-            udas=PhabricatorUdas(
-                title=self.record["title"],
-                url=self.record["uri"],
-                type=self.extra["type"],
-                id=self.record["uri"].split("/")[-1],
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["title"],
-            url=self.record["uri"],
-            number=self.record["uri"].split("/")[-1],
-            cls=self.extra["type"],
-        )
-
-    @property
-    def priority(self) -> config.Priority:
-        return (
-            self.PRIORITY_MAP.get(self.record.get("priority", ""))
-            or self.config.default_priority
-        )
-
-
-class PhabricatorService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = PhabricatorIssue
-    TASK_SCHEMA = PhabricatorTask
-    CONFIG_SCHEMA = PhabricatorConfig
 
     def __init__(
         self, config: PhabricatorConfig, main_config: config.MainSectionConfig
@@ -165,8 +134,6 @@ class PhabricatorService(Service):
         log.info(f"Found {len(tasks)} tasks")
 
         for phid, task in tasks:
-            project = self.config.target  # a sensible default
-
             this_task_matches = False
 
             if not self.config.user_phids and not self.config.project_phids:
@@ -195,13 +162,11 @@ class PhabricatorService(Service):
             if not this_task_matches:
                 continue
 
-            extra = {
-                "project": project,
-                "type": "issue",
-                # 'annotations': self.annotations(phid, issue)
-            }
+            task["project"] = self.config.target  # a sensible default
+            task["type"] = "issue"
+            # task["annotations"] = self.annotations(phid, issue)
 
-            yield self.get_task_for_record(task, extra)
+            yield self.get_task_for_record(task)
 
     def revisions(self) -> Iterator[Task]:
         try:
@@ -215,8 +180,6 @@ class PhabricatorService(Service):
         log.info(f"Found {len(diffs)} differentials")
 
         for diff in diffs:
-            project = self.config.target  # a sensible default
-
             this_diff_matches = False
 
             if not self.config.user_phids and not self.config.project_phids:
@@ -251,13 +214,35 @@ class PhabricatorService(Service):
             if not this_diff_matches:
                 continue
 
-            extra = {
-                "project": project,
-                "type": "pull_request",
-                # 'annotations': self.annotations(phid, issue)
-            }
-            yield self.get_task_for_record(diff, extra)
+            diff["project"] = self.config.target  # a sensible default
+            diff["type"] = "pull_request"
+            # diff["annotations"] = self.annotations(phid, issue)
+            yield self.get_task_for_record(diff)
 
     def issues(self) -> Iterator[Task]:
         yield from self.tasks()
         yield from self.revisions()
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> PhabricatorTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["uri"],
+            number=record["uri"].split("/")[-1],
+            cls=record["type"],
+        )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
+        return PhabricatorTask(
+            description=description,
+            project=record["project"],
+            priority=priority,
+            annotations=record.get("annotations", []),
+            udas=PhabricatorUdas(
+                title=record["title"],
+                url=record["uri"],
+                type=record["type"],
+                id=record["uri"].split("/")[-1],
+            ),
+        )

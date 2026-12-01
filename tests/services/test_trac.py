@@ -23,11 +23,6 @@ def record():
     }
 
 
-@pytest.fixture
-def extra():
-    return {"annotations": ["alpha", "beta"], "project": "some project"}
-
-
 class FakeTracTicket:
     @staticmethod
     def changeLog(issuenumber):
@@ -59,19 +54,20 @@ class TestTracIssue:
         service.trac = FakeTracLib(record)
         return service
 
-    def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record, extra)
-
+    def test_to_taskwarrior(self, service, record):
+        record["annotations"] = ["alpha", "beta"]
+        record["project_name"] = "some project"
         expected_output = {
-            "project": extra["project"],
-            "priority": issue.PRIORITY_MAP[record["priority"]],
-            "annotations": extra["annotations"],
+            "description": "(bw)Is#204 - Some Summary .. http://some/url.com/",
+            "project": record["project_name"],
+            "priority": service.PRIORITY_MAP[record["priority"]],
+            "annotations": record["annotations"],
             "tracurl": record["url"],
             "tracsummary": record["summary"],
             "tracnumber": record["number"],
             "traccomponent": record["component"],
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

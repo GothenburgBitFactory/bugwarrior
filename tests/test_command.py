@@ -11,7 +11,7 @@ from bugwarrior import command
 from bugwarrior.config.load import BugwarriorConfigParser
 from bugwarrior.task import String, Task, Udas
 
-from .base import DumbConfig, DumbIssue, DumbService, register_services
+from .base import DumbConfig, DumbService, register_services
 
 
 class SecondaryConfig(DumbConfig):
@@ -39,13 +39,8 @@ class SecondaryTask(Task):
     udas: SecondaryUdas
 
 
-class SecondaryIssue(DumbIssue):
-    TASK_CLASS = SecondaryTask
-
-
 class SecondaryService(DumbService):
     CONFIG_SCHEMA = SecondaryConfig
-    ISSUE_CLASS = SecondaryIssue
     TASK_SCHEMA = SecondaryTask
 
 
@@ -56,13 +51,15 @@ def yields_one(target_specific_url=False):
             "url": "https://example.com",
             "number": 10,
             "labels": [],
+            "project": "one",
+            "type": "issue",
+            "annotations": [],
         }
 
         if target_specific_url:
             record["url"] = f"https://example.com/{self.config.target}"
 
-        extra = {"project": "one", "type": "issue", "annotations": []}
-        yield self.get_task_for_record(record, extra)
+        yield self.get_task_for_record(record)
 
     return issues
 

@@ -32,10 +32,11 @@ class FakeBTSLib:
 
 class TestBTSService:
     def test_to_taskwarrior(self, service):
-        issue = service.get_issue_for_record(service._record_for_bug(FakeBTSBug))
+        record = service._record_for_bug(FakeBTSBug)
 
         expected_output = {
-            "priority": issue.PRIORITY_MAP[FakeBTSBug.severity],
+            "description": "(bw)Is#810629 - ITP: bugwarrior -- Pull tickets fro .. https://bugs.debian.org/810629",
+            "priority": service.PRIORITY_MAP[FakeBTSBug.severity],
             "annotations": [],
             "btsurl": "https://bugs.debian.org/" + str(FakeBTSBug.bug_num),
             "btssubject": FakeBTSBug.subject,
@@ -45,7 +46,7 @@ class TestBTSService:
             "btsforwarded": FakeBTSBug.forwarded,
             "btsstatus": FakeBTSBug.pending,
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

@@ -3,7 +3,7 @@ import pytest
 import responses
 
 from bugwarrior.config.schema import MainSectionConfig
-from bugwarrior.services.trello import TrelloConfig, TrelloIssue
+from bugwarrior.services.trello import TrelloConfig, TrelloService
 
 from ..base import get_validated_service, validate
 
@@ -27,7 +27,14 @@ def record():
 
 class TestTrelloIssue:
     @pytest.fixture
-    def issue(self, record):
+    def record(self, record):
+        return record | {
+            "boardname": "Hyperspatial express route",
+            "listname": "Something",
+        }
+
+    @pytest.fixture
+    def service(self):
         config = TrelloConfig(
             service="trello",
             api_key="abc123",
@@ -40,20 +47,19 @@ class TestTrelloIssue:
         main_config = MainSectionConfig(
             targets=[], inline_links=True, description_length=31
         )
-        extra = {"boardname": "Hyperspatial express route", "listname": "Something"}
-        return TrelloIssue(record, config, main_config, extra)
+        return TrelloService(config, main_config)
 
-    def test_default_description(self, issue):
+    def test_default_description(self, service, record):
         """Test the generated description"""
         expected_desc = (
             "(bw)#42 - So long, and thanks for all the .. https://trello.com/c/AAaaBBbb"
         )
-        assert expected_desc == issue.get_default_description()
+        assert expected_desc == service.to_taskwarrior(record).description
 
-    def test_to_taskwarrior__project(self, issue):
+    def test_to_taskwarrior__project(self, service, record):
         """By default, the project is the board name"""
         expected_project = "Hyperspatial express route"
-        assert expected_project == issue.to_taskwarrior().to_task_data().get(
+        assert expected_project == service.to_taskwarrior(record).to_task_data().get(
             "project", None
         )
 

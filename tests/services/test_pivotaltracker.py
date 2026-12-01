@@ -146,16 +146,16 @@ QUERY = {
     },
 }
 
-# What the service computes before the issue sees it: usernames and blockers
-# are already joined into strings, and comments into annotation strings.
-EXTRA = {
+# What the service adds to the story before to_taskwarrior sees it: usernames and
+# blockers are already joined into strings, and comments into annotation strings.
+COMPUTED = {
     "request_user": "starkiller",
     "owned_user": "starkiller",
     "annotations": [
         "@task - status: False - Port 0",
         "@task - status: False - Port 90",
     ],
-    "blockers": "Description: Set weapons to stun State: False",
+    "blockers_text": "Description: Set weapons to stun State: False",
     "project_name": PROJECT["name"],
 }
 
@@ -249,15 +249,14 @@ class TestPivotalTrackerIssue:
             yield rsps
 
     def test_to_taskwarrior(self, service):
-        story = service.get_issue_for_record(STORY, EXTRA)
-
         expected_output = {
-            "annotations": EXTRA["annotations"],
+            "description": "(bw)Story#561 - Tractor beam loses power intermitte .. http://localhost/story/show/561",
+            "annotations": COMPUTED["annotations"],
             "pivotalclosed": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
             "pivotalcreated": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
             "pivotalupdated": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
             "pivotalurl": "http://localhost/story/show/561",
-            "pivotalblockers": EXTRA["blockers"],
+            "pivotalblockers": COMPUTED["blockers_text"],
             "pivotaldescription": "All your base are belong to us",
             "pivotalestimate": 3,
             "pivotalid": 561,
@@ -270,7 +269,7 @@ class TestPivotalTrackerIssue:
             "project": "death_star",
             "tags": ["look_sir_metal"],
         }
-        actual_output = story.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior({**STORY, **COMPUTED}).to_task_data()
         assert actual_output == expected_output
 
     def test_issues(self, service):

@@ -10,7 +10,12 @@ from todoist_api_python.api import TodoistAPI
 from todoist_api_python.models import Task as ApiTask
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Date, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -99,94 +104,18 @@ class TodoistTask(Task):
     udas: TodoistUdas
 
 
-class TodoistIssue(Issue):
-    PRIORITY_MAP: dict[int, config.Priority | None] = {4: "H", 3: "M", 2: "L", 1: None}
-
-    # replace characters that cause escaping issues like [] and "
-    # this is a workaround for https://github.com/ralphbean/taskw/issues/172
-    def _unescape_content(self, content: str) -> str:
-        return (
-            content.replace('"', "'")  # prevent &dquote; in task details
-            .replace("[", self.config.char_open_bracket)  # prevent &open; and &close;
-            .replace("]", self.config.char_close_bracket)
-        )
-
-    def to_taskwarrior(self) -> TodoistTask:
-        default_time = time(0, 0, 0)
-        # adjust timezone to use local time for "floating" dates
-        if self.record["due"]:
-            # The Todoist due date could be a `date` or `datetime`
-            if isinstance(self.record["due"]["date"], datetime):
-                if self.record["due"]["timezone"]:
-                    todoist_due = self.record["due"]["date"]
-                else:
-                    # if no timezone set is set remove tzinfo
-                    # otherwixe it will be treated as UTC by default
-                    todoist_due = self.record["due"]["date"].replace(tzinfo=None)
-            else:
-                # the due is just a `date` with no time or timezone.
-                todoist_due = datetime.combine(
-                    self.record["due"]["date"], default_time, tzinfo=None
-                )
-        else:
-            todoist_due = None
-
-        # deadline if set is only a date with no time or timezone.
-        todoist_deadline = (
-            datetime.combine(self.record["deadline"]["date"], default_time, tzinfo=None)
-            if self.record["deadline"]
-            else None
-        )
-
-        return TodoistTask(
-            project=self.extra["project"],
-            priority=self.get_priority(),
-            annotations=self.extra.get("annotations", []),
-            tags=(
-                self.get_tags_from_labels(self.record["labels"])
-                if self.record["labels"]
-                else []
-            ),
-            scheduled=None,
-            due=todoist_due,
-            status="completed" if self.record["is_completed"] else "pending",
-            entry=self.record["created_at"],
-            udas=TodoistUdas(
-                id=self.record["id"],
-                content=self._unescape_content(self.record["content"]),
-                description=self._unescape_content(self.record["description"]),
-                due=todoist_due,
-                deadline=todoist_deadline,
-                duration=self.extra["duration"],
-                assignee=self.extra["assignee"],
-                assigner=self.extra["assigner"],
-                section=self.extra["section"],
-                url=self.record["url"],
-                parentid=self.record["parent_id"],
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        description = self.build_default_description(
-            title=self._unescape_content(self.record["content"]),
-            url=self.record["url"],
-            number=self.record["id"],
-            cls="subtask" if self.record["parent_id"] else "task",
-        )
-        return description
-
-
 class TodoistService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = TodoistIssue
     TASK_SCHEMA = TodoistTask
     CONFIG_SCHEMA = TodoistConfig
+
+    PRIORITY_MAP: dict[int, config.Priority | None] = {4: "H", 3: "M", 2: "L", 1: None}
 
     def __init__(
         self, config: TodoistConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.token = self.get_secret("token")
+        self.token = self.config.get_secret("token")
 
         # apply additional filters
         filter = self.config.filter
@@ -211,7 +140,8 @@ class TodoistService(Service):
             if self.main_config.annotation_comments
             else []
         )
-        return self.build_annotations(
+        return build_annotations(
+            self.main_config,
             [
                 (user_index.get(comment.poster_id) or "", comment.content)
                 for comment in comments
@@ -233,16 +163,90 @@ class TodoistService(Service):
         }
 
         for issue in self.client.get_issues():
-            extra = {
-                "project": project_index.get(issue["project_id"]),
-                "section": section_index.get(issue["section_id"]),
-                "assignee": user_index.get(issue["assignee_id"]),
-                "assigner": user_index.get(issue["assigner_id"]),
-                "duration": (
-                    f"{issue['duration']['amount']} {issue['duration']['unit']}"
-                    if issue["duration"]
-                    else None
-                ),
-                "annotations": self.annotations(user_index, issue),
-            }
-            yield self.get_task_for_record(issue, extra)
+            issue["project"] = project_index.get(issue["project_id"])
+            issue["section"] = section_index.get(issue["section_id"])
+            issue["assignee"] = user_index.get(issue["assignee_id"])
+            issue["assigner"] = user_index.get(issue["assigner_id"])
+            # The raw task already has a "duration" key, so use another name.
+            issue["duration_text"] = (
+                f"{issue['duration']['amount']} {issue['duration']['unit']}"
+                if issue["duration"]
+                else None
+            )
+            issue["annotations"] = self.annotations(user_index, issue)
+            yield self.get_task_for_record(issue)
+
+    # replace characters that cause escaping issues like [] and "
+    # this is a workaround for https://github.com/ralphbean/taskw/issues/172
+    def _unescape_content(self, content: str) -> str:
+        return (
+            content.replace('"', "'")  # prevent &dquote; in task details
+            .replace("[", self.config.char_open_bracket)  # prevent &open; and &close;
+            .replace("]", self.config.char_close_bracket)
+        )
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> TodoistTask:
+        default_time = time(0, 0, 0)
+        # adjust timezone to use local time for "floating" dates
+        if record["due"]:
+            # The Todoist due date could be a `date` or `datetime`
+            if isinstance(record["due"]["date"], datetime):
+                if record["due"]["timezone"]:
+                    todoist_due = record["due"]["date"]
+                else:
+                    # if no timezone set is set remove tzinfo
+                    # otherwixe it will be treated as UTC by default
+                    todoist_due = record["due"]["date"].replace(tzinfo=None)
+            else:
+                # the due is just a `date` with no time or timezone.
+                todoist_due = datetime.combine(
+                    record["due"]["date"], default_time, tzinfo=None
+                )
+        else:
+            todoist_due = None
+
+        # deadline if set is only a date with no time or timezone.
+        todoist_deadline = (
+            datetime.combine(record["deadline"]["date"], default_time, tzinfo=None)
+            if record["deadline"]
+            else None
+        )
+
+        description = build_default_description(
+            self.main_config,
+            title=self._unescape_content(record["content"]),
+            url=record["url"],
+            number=record["id"],
+            cls="subtask" if record["parent_id"] else "task",
+        )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
+        return TodoistTask(
+            description=description,
+            project=record["project"],
+            priority=priority,
+            annotations=record.get("annotations", []),
+            tags=(
+                self.get_tags_from_labels(record, record["labels"])
+                if record["labels"]
+                else []
+            ),
+            scheduled=None,
+            due=todoist_due,
+            status="completed" if record["is_completed"] else "pending",
+            entry=record["created_at"],
+            udas=TodoistUdas(
+                id=record["id"],
+                content=self._unescape_content(record["content"]),
+                description=self._unescape_content(record["description"]),
+                due=todoist_due,
+                deadline=todoist_deadline,
+                duration=record["duration_text"],
+                assignee=record["assignee"],
+                assigner=record["assigner"],
+                section=record["section"],
+                url=record["url"],
+                parentid=record["parent_id"],
+            ),
+        )

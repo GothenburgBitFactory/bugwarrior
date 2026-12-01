@@ -52,13 +52,14 @@ def record():
 
 
 @pytest.fixture
-def extra():
+def computed():
+    """Return the keys that issues() adds to each task."""
     return {
         "project": "TESTPROJECT",
         "section": "TESTSECTION",
         "assignee": "TESTUSER1 <testuser1@example.com>",
         "assigner": "TESTUSER2 <testuser2@example.com>",
-        "duration": "15 minute",
+        "duration_text": "15 minute",
     }
 
 
@@ -111,10 +112,9 @@ class TestTodoistIssue:
         service.client = mock.MagicMock(spec=TodoistClient)
         return service
 
-    def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record, extra)
-
+    def test_to_taskwarrior(self, service, record, computed):
         expected = {
+            "description": "(bw)#1111111111111111 - TESTTASK .. https://app.todoist.com/app/task/testtask-1111111111111111",
             "annotations": [],
             "due": datetime(year=2025, month=7, day=1),
             "entry": datetime(year=2025, month=7, day=1, hour=4, minute=30, second=0),
@@ -136,33 +136,31 @@ class TestTodoistIssue:
             "todoistparentid": None,
         }
 
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record | computed).to_task_data()
 
         assert actual == expected
 
-    def test_to_taskwarrior_with_labels(self, make_service, record, extra):
+    def test_to_taskwarrior_with_labels(self, make_service, record, computed):
         # Test lables when `import_labels_as_tags` is enabled
         overrides = {"import_labels_as_tags": "True"}
         service = make_service(**overrides)
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record | computed).to_task_data()
         assert actual.get("tags") == ["TESTLABEL"]
 
-    def test_to_taskwarrior_task_with_low_priority(self, service, record, extra):
+    def test_to_taskwarrior_task_with_low_priority(self, service, record, computed):
         # Test with priority set to lowest (1 in the API, which is P4 on the Todoist UI)
         record["priority"] = 1
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record | computed).to_task_data()
         assert actual.get("priority") is None
 
-    def test_to_taskwarrior_subtask(self, service, record, extra):
+    def test_to_taskwarrior_subtask(self, service, record, computed):
         # subtasks have a parent id
         record["parent_id"] = "1212121212121212"
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record | computed).to_task_data()
         assert actual.get("todoistparentid") == "1212121212121212"
         assert (
-            issue.get_default_description() == "(bw)Subtask ##1111111111111111"
+            service.to_taskwarrior(record | computed).description
+            == "(bw)Subtask ##1111111111111111"
             " - TESTTASK .."
             " https://app.todoist.com/app/task/testtask-1111111111111111"
         )

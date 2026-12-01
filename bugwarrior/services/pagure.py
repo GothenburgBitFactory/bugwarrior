@@ -8,7 +8,7 @@ from pydantic import AliasChoices, Field, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -71,45 +71,8 @@ class PagureTask(Task):
     udas: PagureUdas
 
 
-class PagureIssue(Issue):
-    def to_taskwarrior(self) -> PagureTask:
-        if self.extra["type"] == "pull_request":
-            priority = "H"
-        else:
-            priority = self.config.default_priority
-
-        return PagureTask(
-            project=self.extra["project"],
-            priority=priority,
-            annotations=self.extra.get("annotations", []),
-            tags=self.get_tags(),
-            udas=PagureUdas(
-                title=self.record["title"],
-                datecreated=datetime.datetime.fromtimestamp(
-                    int(self.record["date_created"]), datetime.UTC
-                ),
-                repo=self.record["repo"],
-                url=self.record["html_url"],
-                type=self.extra["type"],
-                id=self.record["id"],
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        return self.get_tags_from_labels(self.record.get("tags", []))
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["title"],
-            url=self.record["html_url"],
-            number=self.record["id"],
-            cls=self.extra["type"],
-        )
-
-
 class PagureService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = PagureIssue
     TASK_SCHEMA = PagureTask
     CONFIG_SCHEMA = PagureConfig
 
@@ -148,8 +111,10 @@ class PagureService(Service):
 
     def annotations(self, issue: dict[str, Any]) -> list[str]:
         url = issue["html_url"]
-        return self.build_annotations(
-            ((c["user"]["name"], c["comment"]) for c in issue["comments"]), url
+        return build_annotations(
+            self.main_config,
+            ((c["user"]["name"], c["comment"]) for c in issue["comments"]),
+            url,
         )
 
     def get_owner(self, issue: tuple[str, dict[str, Any]]) -> str | None:
@@ -205,9 +170,42 @@ class PagureService(Service):
             # https://pagure.com/ralphbean/bugwarrior/issues/159
             issue["repo"] = repo
 
-            extra = {
-                "project": repo,
-                "type": "pull_request" if "branch" in issue else "issue",
-                "annotations": self.annotations(issue),
-            }
-            yield self.get_task_for_record(issue, extra)
+            # Raw Pagure pull requests have their own "project" key.
+            issue["project_name"] = repo
+            issue["type"] = "pull_request" if "branch" in issue else "issue"
+            issue["annotations"] = self.annotations(issue)
+            yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> PagureTask:
+        if record["type"] == "pull_request":
+            priority = "H"
+        else:
+            priority = self.config.default_priority
+
+        description = build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["html_url"],
+            number=record["id"],
+            cls=record["type"],
+        )
+        return PagureTask(
+            description=description,
+            project=record["project_name"],
+            priority=priority,
+            annotations=record.get("annotations", []),
+            tags=self.get_tags(record),
+            udas=PagureUdas(
+                title=record["title"],
+                datecreated=datetime.datetime.fromtimestamp(
+                    int(record["date_created"]), datetime.UTC
+                ),
+                repo=record["repo"],
+                url=record["html_url"],
+                type=record["type"],
+                id=record["id"],
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return self.get_tags_from_labels(record, record.get("tags", []))

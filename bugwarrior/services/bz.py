@@ -13,7 +13,7 @@ from pydantic import BeforeValidator, Field
 
 from bugwarrior import config
 from bugwarrior.config.schema import StrippedTrailingSlashUrl
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -80,46 +80,18 @@ class BugzillaTask(Task):
     udas: BugzillaUdas
 
 
-class BugzillaIssue(Issue):
-    PRIORITY_MAP = {
+class BugzillaService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = BugzillaTask
+    CONFIG_SCHEMA = BugzillaConfig
+
+    PRIORITY_MAP: dict[str, config.Priority] = {
         "unspecified": "M",
         "low": "L",
         "medium": "M",
         "high": "H",
         "urgent": "H",
     }
-
-    def to_taskwarrior(self) -> BugzillaTask:
-        return BugzillaTask(
-            project=self.record["component"],
-            priority=self.get_priority(),
-            annotations=self.extra.get("annotations", []),
-            udas=BugzillaUdas(
-                url=self.extra["url"],
-                summary=self.record["summary"],
-                bugid=self.record["id"],
-                status=self.record["status"],
-                product=self.record["product"],
-                component=self.record["component"],
-                needinfo=self.extra.get("needinfo_since"),
-                assignedon=self.extra.get("assigned_on"),
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["summary"],
-            url=self.extra["url"],
-            number=self.record["id"],
-            cls="issue",
-        )
-
-
-class BugzillaService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = BugzillaIssue
-    TASK_SCHEMA = BugzillaTask
-    CONFIG_SCHEMA = BugzillaConfig
 
     COLUMN_LIST = [
         "id",
@@ -144,7 +116,7 @@ class BugzillaService(Service):
             force_rest_kwargs = {"force_rest": True}
 
         if self.config.api_key:
-            api_key = self.get_secret("api_key")
+            api_key = self.config.get_secret("api_key")
             try:
                 self.bz = bugzilla.Bugzilla(
                     url=self.config.base_uri, api_key=api_key, **force_rest_kwargs
@@ -154,7 +126,7 @@ class BugzillaService(Service):
         else:
             self.bz = bugzilla.Bugzilla(url=self.config.base_uri, **force_rest_kwargs)
             if self.config.password:
-                password = self.get_secret("password", self.config.username)
+                password = self.config.get_secret("password", self.config.username)
                 self.bz.login(self.config.username, password)
 
     def get_owner(self, issue: dict[str, Any]) -> str:
@@ -180,8 +152,10 @@ class BugzillaService(Service):
 
         if "comments" in issue:
             comments = issue.get("comments", [])
-            return self.build_annotations(
-                ((c["author"].split("@")[0], c["text"]) for c in comments), url
+            return build_annotations(
+                self.main_config,
+                ((c["author"].split("@")[0], c["text"]) for c in comments),
+                url,
             )
         else:
             # Backwards compatibility (old python-bugzilla/bugzilla instances)
@@ -199,7 +173,8 @@ class BugzillaService(Service):
             def _parse_body(obj: dict[str, Any]) -> str | None:
                 return obj.get("text", obj.get("body"))
 
-            return self.build_annotations(
+            return build_annotations(
+                self.main_config,
                 ((_parse_author(c["author"]), _parse_body(c) or "") for c in comments),
                 url,
             )
@@ -258,10 +233,8 @@ class BugzillaService(Service):
         # Build a url for each issue
         base_url = f"{self.config.base_uri}/show_bug.cgi?id="
         for tag, issue in issues:
-            extra = {
-                "url": base_url + str(issue["id"]),
-                "annotations": self.annotations(tag, issue),
-            }
+            issue["url"] = base_url + str(issue["id"])
+            issue["annotations"] = self.annotations(tag, issue)
 
             username = self.config.username
             needinfos = [
@@ -275,14 +248,14 @@ class BugzillaService(Service):
             ]
             if needinfos:
                 last_mod = needinfos[0]["modification_date"]
-                extra["needinfo_since"] = _ensure_datetime(last_mod).isoformat()
+                issue["needinfo_since"] = _ensure_datetime(last_mod).isoformat()
 
             if issue["status"] == "ASSIGNED":
-                extra["assigned_on"] = self._get_assigned_date(issue)
+                issue["assigned_on"] = self._get_assigned_date(issue)
             else:
-                extra["assigned_on"] = None
+                issue["assigned_on"] = None
 
-            yield self.get_task_for_record(issue, extra)
+            yield self.get_task_for_record(issue)
 
     def _get_assigned_date(self, issue: dict[str, Any]) -> str | None:
         bug = self.bz.getbug(issue["id"])
@@ -293,6 +266,34 @@ class BugzillaService(Service):
             for change in h["changes"]:
                 if change["field_name"] == "status" and change["added"] == "ASSIGNED":
                     return _ensure_datetime(h["when"]).isoformat()
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> BugzillaTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["summary"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
+        )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
+        return BugzillaTask(
+            description=description,
+            project=record["component"],
+            priority=priority,
+            annotations=record.get("annotations", []),
+            udas=BugzillaUdas(
+                url=record["url"],
+                summary=record["summary"],
+                bugid=record["id"],
+                status=record["status"],
+                product=record["product"],
+                component=record["component"],
+                needinfo=record.get("needinfo_since"),
+                assignedon=record.get("assigned_on"),
+            ),
+        )
 
 
 def _get_bug_attr(bug: Any, attr: str) -> Any:

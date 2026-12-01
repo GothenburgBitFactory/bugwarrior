@@ -10,7 +10,12 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -65,48 +70,8 @@ class PivotalTrackerTask(Task):
     udas: PivotalTrackerUdas
 
 
-class PivotalTrackerIssue(Issue):
-    def to_taskwarrior(self) -> PivotalTrackerTask:
-        return PivotalTrackerTask(
-            project=re.sub(r"[^a-zA-Z0-9]", "_", self.extra["project_name"]).lower(),
-            priority=self.config.default_priority,
-            annotations=self.extra.get("annotations", []),
-            tags=self.get_tags(),
-            udas=PivotalTrackerUdas(
-                url=self.record["url"],
-                description=self.record.get("description"),
-                storytype=self.record["story_type"],
-                projectid=self.record["project_id"],
-                projectname=self.extra["project_name"],
-                id=self.record["id"],
-                owners=self.extra["owned_user"],
-                requesters=self.extra["request_user"],
-                # int() truncates: a fractional point scale would
-                # otherwise be rejected rather than rounded down.
-                estimate=int(self.record.get("estimate", 0)),
-                blockers=self.extra["blockers"],
-                created=self.record.get("created_at"),
-                updated=self.record.get("updated_at"),
-                closed=self.record.get("accepted_at"),
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        labels = [label["name"] for label in self.record.get("labels", [])]
-        return self.get_tags_from_labels(labels)
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record.get("name", ""),
-            url=self.record.get("url", ""),
-            number=int(self.record["id"]),
-            cls=self.record.get("story_type", "issue"),
-        )
-
-
 class PivotalTrackerService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = PivotalTrackerIssue
     TASK_SCHEMA = PivotalTrackerTask
     CONFIG_SCHEMA = PivotalTrackerConfig
 
@@ -148,7 +113,7 @@ class PivotalTrackerService(Service):
                 final_annotations.append(
                     ("task", annotation_template.render(annotation))
                 )
-        return self.build_annotations(final_annotations, story.get("url"))
+        return build_annotations(self.main_config, final_annotations, story.get("url"))
 
     def blockers(self, blocker_list: list[dict[str, Any]]) -> str | None:
         blockers = []
@@ -174,16 +139,17 @@ class PivotalTrackerService(Service):
                     continue
                 tasks = self.get_tasks(project_id, story_id)
                 blockers = self.get_blockers(project_id, story_id)
-                extra = {
-                    "project_name": project.get("name"),
-                    "annotations": self.annotations(tasks, story),
-                    "owned_user": self.get_user_by_id(project_id, story["owner_ids"]),
-                    "request_user": self.get_user_by_id(
-                        project_id, [story["requested_by_id"]]
-                    ),
-                    "blockers": self.blockers(blockers),
-                }
-                yield self.get_task_for_record(story, extra)
+                story["project_name"] = project.get("name")
+                story["annotations"] = self.annotations(tasks, story)
+                story["owned_user"] = self.get_user_by_id(
+                    project_id, story["owner_ids"]
+                )
+                story["request_user"] = self.get_user_by_id(
+                    project_id, [story["requested_by_id"]]
+                )
+                # The API can return a "blockers" list on a story, so use another name.
+                story["blockers_text"] = self.blockers(blockers)
+                yield self.get_task_for_record(story)
 
     def api_request(self, endpoint: str, params: dict[str, Any] | None = None) -> Any:
         """
@@ -229,3 +195,40 @@ class PivotalTrackerService(Service):
             map(operator.itemgetter("person"), persons),
         )
         return ", ".join(list(map(operator.itemgetter("username"), user_list))) or None
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> PivotalTrackerTask:
+        description = build_default_description(
+            self.main_config,
+            title=record.get("name", ""),
+            url=record.get("url", ""),
+            number=int(record["id"]),
+            cls=record.get("story_type", "issue"),
+        )
+        return PivotalTrackerTask(
+            description=description,
+            project=re.sub(r"[^a-zA-Z0-9]", "_", record["project_name"]).lower(),
+            priority=self.config.default_priority,
+            annotations=record.get("annotations", []),
+            tags=self.get_tags(record),
+            udas=PivotalTrackerUdas(
+                url=record["url"],
+                description=record.get("description"),
+                storytype=record["story_type"],
+                projectid=record["project_id"],
+                projectname=record["project_name"],
+                id=record["id"],
+                owners=record["owned_user"],
+                requesters=record["request_user"],
+                # int() truncates: a fractional point scale would
+                # otherwise be rejected rather than rounded down.
+                estimate=int(record.get("estimate", 0)),
+                blockers=record["blockers_text"],
+                created=record.get("created_at"),
+                updated=record.get("updated_at"),
+                closed=record.get("accepted_at"),
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        labels = [label["name"] for label in record.get("labels", [])]
+        return self.get_tags_from_labels(record, labels)

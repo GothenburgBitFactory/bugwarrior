@@ -31,11 +31,6 @@ def record():
     }
 
 
-@pytest.fixture
-def extra():
-    return {}
-
-
 class TestYoutrackService:
     @pytest.fixture
     def config(self):
@@ -54,13 +49,12 @@ class TestYoutrackService:
 
 class TestYoutrackIssue:
     def test_get_tags_from_labels_uses_legacy_tag_options(
-        self, caplog, make_service, record, extra
+        self, caplog, make_service, record
     ):
         service = make_service(import_tags=True, tag_template="yt_{{tag|lower}}")
-        issue = service.get_issue_for_record(record, extra)
 
         assert service.config.label_template == "yt_{{label|lower}}"
-        assert issue.get_tags() == ["yt_bug", "yt_new_feature"]
+        assert service.get_tags(record) == ["yt_bug", "yt_new_feature"]
         assert (
             "import_tags is deprecated in favor of import_labels_as_tags" in caplog.text
         )
@@ -71,21 +65,18 @@ class TestYoutrackIssue:
         )
 
     def test_refine_record_does_not_apply_legacy_tag_template_as_field_template(
-        self, make_service, record, extra
+        self, make_service, record
     ):
         service = make_service(import_tags=True, tag_template="yt_{{tag|lower}}")
 
         assert service.config.templates == {}
-        assert service.get_task_for_record(record, extra).tags == [
-            "yt_bug",
-            "yt_new_feature",
-        ]
+        assert service.get_task_for_record(record).tags == ["yt_bug", "yt_new_feature"]
 
-    def test_to_taskwarrior(self, service, record, extra):
+    def test_to_taskwarrior(self, service, record):
         service.import_tags = True
-        issue = service.get_issue_for_record(record, extra)
 
         expected_output = {
+            "description": "(bw)Is#TEST-1 - Hello World .. https://youtrack.example.com:443/issue/TEST-1",
             "project": "TEST",
             "priority": service.config.default_priority,
             "tags": ["bug", "new_feature"],
@@ -95,7 +86,7 @@ class TestYoutrackIssue:
             "youtrackproject": "TEST",
             "youtracknumber": "1",
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 

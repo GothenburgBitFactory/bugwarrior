@@ -23,6 +23,7 @@ from pydantic_core import PydanticCustomError
 import taskw
 import taskw.task
 
+from . import secrets
 from .data import BugwarriorData, get_data_path
 
 if TYPE_CHECKING:
@@ -218,6 +219,22 @@ class ServiceConfig(_ServiceConfig):
     @property
     def keyring_service(self) -> str:
         return self.KEYRING_SERVICE.format(**self.model_dump())
+
+    def get_secret(self, key: str, login: str = "nousername") -> str:
+        """Get a secret value, potentially from an oracle.
+
+        The secret key need not be a password, per se.
+
+        :param `key`: Name of the configuration field of the given secret.
+        :param `login`: Username associated with the password in a keyring, if
+            applicable.
+        """
+        password = getattr(self, key)
+        if not password or password.startswith("@oracle:"):
+            password = secrets.get_service_password(
+                self.keyring_service, login, oracle=password
+            )
+        return password
 
     @model_validator(mode="before")
     @classmethod

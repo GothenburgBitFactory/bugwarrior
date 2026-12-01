@@ -7,7 +7,13 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import CACHE_REGION as cache, Client, Issue, Service
+from bugwarrior.services import (
+    CACHE_REGION as cache,
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -41,36 +47,8 @@ class TaigaTask(Task):
     udas: TaigaUdas
 
 
-class TaigaIssue(Issue):
-    def to_taskwarrior(self) -> TaigaTask:
-        return TaigaTask(
-            project=self.extra["project"],
-            annotations=self.extra["annotations"],
-            priority=self.config.default_priority,
-            tags=self.get_tags(),
-            due=self.record.get("due_date"),
-            udas=TaigaUdas(
-                summary=self.record["subject"],
-                url=self.extra["url"],
-                id=self.record["ref"],
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        return [x if isinstance(x, str) else x[0] for x in self.record["tags"]]
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["subject"],
-            url=self.extra["url"],
-            number=self.record["ref"],
-            cls="issue",
-        )
-
-
 class TaigaService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = TaigaIssue
     TASK_SCHEMA = TaigaTask
     CONFIG_SCHEMA = TaigaConfig
 
@@ -78,7 +56,7 @@ class TaigaService(Service):
         self, config: TaigaConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.auth_token = self.get_secret("auth_token")
+        self.auth_token = self.config.get_secret("auth_token")
         self.session = requests.session()
         self.session.headers.update(
             {"Accept": "application/json", "Authorization": f"Bearer {self.auth_token}"}
@@ -97,14 +75,13 @@ class TaigaService(Service):
 
         for task in tasks:
             project = self.get_project(task["project"])
-            extra = {
-                "project": project["slug"],
-                "annotations": self.annotations(
-                    task, project, task_type, task_type_short
-                ),
-                "url": self.build_url(task, project, task_type_short),
-            }
-            yield self.get_task_for_record(task, extra)
+            # The raw task already has a "project" key with the project id.
+            task["project_slug"] = project["slug"]
+            task["annotations"] = self.annotations(
+                task, project, task_type, task_type_short
+            )
+            task["url"] = self.build_url(task, project, task_type_short)
+            yield self.get_task_for_record(task)
 
     def issues(self) -> Iterator[Task]:
         url = self.config.base_uri + "/api/v1/users/me"
@@ -146,7 +123,8 @@ class TaigaService(Service):
         url = f"{self.config.base_uri}/api/v1/history/{task_type}/{task['id']}"
         response = self.session.get(url)
         history = response.json()
-        return self.build_annotations(
+        return build_annotations(
+            self.main_config,
             (
                 (item["user"]["username"], item["comment"])
                 for item in history
@@ -154,3 +132,26 @@ class TaigaService(Service):
             ),
             self.build_url(task, project, task_type_short),
         )
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> TaigaTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["ref"],
+            cls="issue",
+        )
+        return TaigaTask(
+            description=description,
+            project=record["project_slug"],
+            annotations=record["annotations"],
+            priority=self.config.default_priority,
+            tags=self.get_tags(record),
+            due=record.get("due_date"),
+            udas=TaigaUdas(
+                summary=record["subject"], url=record["url"], id=record["ref"]
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return [x if isinstance(x, str) else x[0] for x in record["tags"]]

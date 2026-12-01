@@ -9,7 +9,7 @@ import requests
 import requests.auth
 
 from bugwarrior import config
-from bugwarrior.services import Issue, Service
+from bugwarrior.services import Service, build_annotations, build_default_description
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -49,36 +49,8 @@ class GerritTask(Task):
     udas: GerritUdas
 
 
-class GerritIssue(Issue):
-    def to_taskwarrior(self) -> GerritTask:
-        return GerritTask(
-            project=self.record["project"],
-            annotations=self.extra["annotations"],
-            priority=self.config.default_priority,
-            tags=[],
-            udas=GerritUdas(
-                summary=self.record["subject"],
-                url=self.extra["url"],
-                id=self.record["_number"],
-                branch=self.record["branch"],
-                topic=self.record.get("topic", "notopic"),
-                status=self.record.get("status", ""),
-                wip=self.record.get("work_in_progress", 0),
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["subject"],
-            url=self.extra["url"],
-            number=self.record["_number"],
-            cls="pull_request",
-        )
-
-
 class GerritService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = GerritIssue
     TASK_SCHEMA = GerritTask
     CONFIG_SCHEMA = GerritConfig
 
@@ -86,7 +58,7 @@ class GerritService(Service):
         self, config: GerritConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.password = self.get_secret("password", self.config.username)
+        self.password = self.config.get_secret("password", self.config.username)
         self.session = requests.session()
         self.session.headers.update(
             {"Accept": "application/json", "Accept-Encoding": "gzip"}
@@ -119,11 +91,9 @@ class GerritService(Service):
         changes = json.loads(body)
 
         for change in changes:
-            extra = {
-                "url": self.build_url(change),
-                "annotations": self.annotations(change),
-            }
-            yield self.get_task_for_record(change, extra)
+            change["url"] = self.build_url(change)
+            change["annotations"] = self.annotations(change)
+            yield self.get_task_for_record(change)
 
     def build_url(self, change: dict[str, Any]) -> str:
         return f"{self.config.base_uri}/#/c/{change['_number']}/"
@@ -149,4 +119,29 @@ class GerritService(Service):
             )
             entries.append((username, message))
 
-        return self.build_annotations(entries, self.build_url(change))
+        return build_annotations(self.main_config, entries, self.build_url(change))
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> GerritTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=record["url"],
+            number=record["_number"],
+            cls="pull_request",
+        )
+        return GerritTask(
+            description=description,
+            project=record["project"],
+            annotations=record["annotations"],
+            priority=self.config.default_priority,
+            tags=[],
+            udas=GerritUdas(
+                summary=record["subject"],
+                url=record["url"],
+                id=record["_number"],
+                branch=record["branch"],
+                topic=record.get("topic", "notopic"),
+                status=record.get("status", ""),
+                wip=record.get("work_in_progress", 0),
+            ),
+        )

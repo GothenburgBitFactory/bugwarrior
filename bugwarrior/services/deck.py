@@ -8,7 +8,12 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -86,49 +91,8 @@ class NextcloudDeckTask(Task):
     udas: NextcloudDeckUdas
 
 
-class NextcloudDeckIssue(Issue):
-    PRIORITY_MAP = {}  # FIXME
-
-    def to_taskwarrior(self) -> NextcloudDeckTask:
-        return NextcloudDeckTask(
-            project=self.extra["board"]["title"].lower().replace(" ", "_"),
-            priority=self.get_priority(),
-            annotations=self.extra["annotations"],
-            tags=self.get_tags(),
-            entry=datetime.datetime.fromtimestamp(
-                self.record["createdAt"], tz=datetime.UTC
-            ),
-            due=self.record.get("duedate"),
-            udas=NextcloudDeckUdas(
-                author=self.record["owner"]["uid"],
-                boardid=self.extra["board"]["id"],
-                boardtitle=self.extra["board"]["title"],
-                stackid=self.extra["stack"]["id"],
-                stacktitle=self.extra["stack"]["title"],
-                cardid=self.record["id"],
-                cardtitle=self.record["title"],
-                description=self.record["description"],
-                order=self.record["order"],
-                assignee=(
-                    self.record["assignedUsers"][0]["participant"]["uid"]
-                    if self.record["assignedUsers"]
-                    else None
-                ),
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        return self.get_tags_from_labels(
-            [label["title"] for label in self.record["labels"]]
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(title=self.record["title"])
-
-
 class NextcloudDeckService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = NextcloudDeckIssue
     TASK_SCHEMA = NextcloudDeckTask
     CONFIG_SCHEMA = NextcloudDeckConfig
 
@@ -176,8 +140,9 @@ class NextcloudDeckService(Service):
             if self.main_config.annotation_comments
             else []
         )
-        return self.build_annotations(
-            (comment["actorDisplayName"], comment["message"]) for comment in comments
+        return build_annotations(
+            self.main_config,
+            ((comment["actorDisplayName"], comment["message"]) for comment in comments),
         )
 
     def issues(self) -> Iterator[Task]:
@@ -185,10 +150,41 @@ class NextcloudDeckService(Service):
             if self.filter_boards(board):
                 for stack in self.client.get_stacks(board["id"]):
                     for card in stack.get("cards", []):
-                        extra = {
-                            "board": board,
-                            "stack": stack,
-                            "annotations": self.annotations(card),
-                        }
+                        card["board"] = board
+                        card["stack"] = stack
+                        card["annotations"] = self.annotations(card)
                         if self.include(card):
-                            yield self.get_task_for_record(card, extra)
+                            yield self.get_task_for_record(card)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> NextcloudDeckTask:
+        description = build_default_description(self.main_config, title=record["title"])
+        return NextcloudDeckTask(
+            description=description,
+            project=record["board"]["title"].lower().replace(" ", "_"),
+            priority=self.config.default_priority,
+            annotations=record["annotations"],
+            tags=self.get_tags(record),
+            entry=datetime.datetime.fromtimestamp(record["createdAt"], tz=datetime.UTC),
+            due=record.get("duedate"),
+            udas=NextcloudDeckUdas(
+                author=record["owner"]["uid"],
+                boardid=record["board"]["id"],
+                boardtitle=record["board"]["title"],
+                stackid=record["stack"]["id"],
+                stacktitle=record["stack"]["title"],
+                cardid=record["id"],
+                cardtitle=record["title"],
+                description=record["description"],
+                order=record["order"],
+                assignee=(
+                    record["assignedUsers"][0]["participant"]["uid"]
+                    if record["assignedUsers"]
+                    else None
+                ),
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return self.get_tags_from_labels(
+            record, [label["title"] for label in record["labels"]]
+        )

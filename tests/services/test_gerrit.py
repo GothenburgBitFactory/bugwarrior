@@ -42,7 +42,8 @@ def record():
 
 
 @pytest.fixture
-def extra():
+def computed():
+    """Return the keys that issues() adds to each change."""
     return {
         "annotations": [
             # TODO - test annotations?
@@ -65,10 +66,10 @@ class TestGerritIssue:
             )
             return make_service()
 
-    def test_to_taskwarrior(self, service, record, extra):
-        issue = service.get_issue_for_record(record, extra)
-        actual = issue.to_taskwarrior().to_task_data()
+    def test_to_taskwarrior(self, service, record, computed):
+        actual = service.to_taskwarrior(record | computed).to_task_data()
         expected = {
+            "description": "(bw)PR#1 - this is a title .. https://one.com/#/c/1/",
             "annotations": [],
             "priority": "M",
             "project": "nova",
@@ -84,9 +85,9 @@ class TestGerritIssue:
 
         assert actual == expected
 
-    def test_work_in_progress(self, service, record, extra):
+    def test_work_in_progress(self, service, record, computed):
         record["work_in_progress"] = True
-        task = service.get_task_for_record(record, extra)
+        task = service.get_task_for_record(record | computed)
 
         expected = {
             "annotations": [],

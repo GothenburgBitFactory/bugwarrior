@@ -10,7 +10,12 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -120,34 +125,8 @@ class GitBugTask(Task):
     udas: GitBugUdas
 
 
-class GitBugIssue(Issue):
-    def to_taskwarrior(self) -> GitBugTask:
-        return GitBugTask(
-            project=self.config.target,
-            priority=self.config.default_priority,
-            annotations=self.record.get("annotations", []),
-            tags=self.get_tags(),
-            entry=self.record.get("createdAt"),
-            udas=GitBugUdas(
-                author=self.record["author"]["name"],
-                id=self.record["id"],
-                state=self.record["status"],
-                title=self.record["title"],
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        return self.get_tags_from_labels(
-            [label["name"] for label in self.record["labels"]]
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(title=self.record["title"], cls="bug")
-
-
 class GitBugService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = GitBugIssue
     TASK_SCHEMA = GitBugTask
     CONFIG_SCHEMA = GitBugConfig
 
@@ -172,6 +151,30 @@ class GitBugService(Service):
                     (comment["author"]["name"], comment["message"])
                     for comment in comments["nodes"]
                 )
-                issue["annotations"] = self.build_annotations(annotations)
+                issue["annotations"] = build_annotations(self.main_config, annotations)
 
             yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> GitBugTask:
+        description = build_default_description(
+            self.main_config, title=record["title"], cls="bug"
+        )
+        return GitBugTask(
+            description=description,
+            project=self.config.target,
+            priority=self.config.default_priority,
+            annotations=record.get("annotations", []),
+            tags=self.get_tags(record),
+            entry=record.get("createdAt"),
+            udas=GitBugUdas(
+                author=record["author"]["name"],
+                id=record["id"],
+                state=record["status"],
+                title=record["title"],
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return self.get_tags_from_labels(
+            record, [label["name"] for label in record["labels"]]
+        )

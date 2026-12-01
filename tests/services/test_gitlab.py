@@ -65,14 +65,15 @@ def issue():
 
 
 @pytest.fixture
-def extra():
+def issue_record(issue):
     return {
+        **issue,
         "issue_url": "https://my-git.org/arbitrary_username/project/issues/3",
-        "project": "project",
+        "project_name": "project",
         "namespace": "arbitrary_namespace",
-        "type": "issue",
+        "record_type": "issue",
         "annotations": [],
-        "description": "",
+        "truncated_description": "",
     }
 
 
@@ -144,12 +145,13 @@ def todo():
 
 
 @pytest.fixture
-def todo_extra():
+def todo_record(todo):
     return {
+        **todo,
         "issue_url": "https://my-git.org/arbitrary_username/project/issues/3",
-        "project": "project",
+        "project_name": "project",
         "namespace": "arbitrary_namespace",
-        "type": "todo",
+        "record_type": "todo",
         "annotations": [],
     }
 
@@ -197,14 +199,15 @@ def mr():
 
 
 @pytest.fixture
-def mr_extra():
+def mr_record(mr):
     return {
+        **mr,
         "issue_url": "https://my-git.org/arbitrary_username/project/merge_requests/3",
-        "project": "project",
+        "project_name": "project",
         "namespace": "arbitrary_namespace",
-        "type": "merge_request",
+        "record_type": "merge_request",
         "annotations": [],
-        "description": "",
+        "truncated_description": "",
     }
 
 
@@ -653,20 +656,20 @@ class TestGitlabService:
 
 
 class TestGitlabIssue:
-    def test_to_taskwarrior(self, service, issue, extra):
-        gitlab_issue = service.get_issue_for_record(issue, extra)
+    def test_to_taskwarrior(self, service, issue, issue_record):
 
         expected_output = {
-            "project": extra["project"],
+            "description": "(bw)Is#3 - Add user settings .. https://my-git.org/arbitrary_username/project/issues/3",
+            "project": issue_record["project_name"],
             "priority": service.config.default_priority,
             "annotations": [],
             "tags": [],
             "due": DUEDATE.replace(microsecond=0),
             "entry": CREATED.replace(microsecond=0),
-            "gitlaburl": extra["issue_url"],
+            "gitlaburl": issue_record["issue_url"],
             "gitlabrepo": "project",
             "gitlabstate": issue["state"],
-            "gitlabtype": extra["type"],
+            "gitlabtype": issue_record["record_type"],
             "gitlabtitle": issue["title"],
             "gitlabnumber": str(issue["iid"]),
             "gitlabupdatedat": UPDATED.replace(microsecond=0),
@@ -682,25 +685,25 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(issue_record).to_task_data()
 
         assert actual_output == expected_output
 
-    def test_custom_issue_priority(self, issue, extra, make_service):
+    def test_custom_issue_priority(self, issue, issue_record, make_service):
         overrides = {"default_issue_priority": "L"}
         service = make_service(**overrides)
-        gitlab_issue = service.get_issue_for_record(issue, extra)
         expected_output = {
-            "project": extra["project"],
+            "description": "(bw)Is#3 - Add user settings .. https://my-git.org/arbitrary_username/project/issues/3",
+            "project": issue_record["project_name"],
             "priority": "L",
             "annotations": [],
             "tags": [],
             "due": DUEDATE.replace(microsecond=0),
             "entry": CREATED.replace(microsecond=0),
-            "gitlaburl": extra["issue_url"],
+            "gitlaburl": issue_record["issue_url"],
             "gitlabrepo": "project",
             "gitlabstate": issue["state"],
-            "gitlabtype": extra["type"],
+            "gitlabtype": issue_record["record_type"],
             "gitlabtitle": issue["title"],
             "gitlabnumber": str(issue["iid"]),
             "gitlabupdatedat": UPDATED.replace(microsecond=0),
@@ -716,26 +719,26 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(issue_record).to_task_data()
 
         assert actual_output == expected_output
 
-    def test_custom_todo_priority(self, todo, todo_extra, make_service):
+    def test_custom_todo_priority(self, todo, todo_record, make_service):
         overrides = {"default_todo_priority": "H"}
         service = make_service(**overrides)
         service.import_labels_as_tags = True
-        issue = service.get_issue_for_record(todo, todo_extra)
         expected_output = {
-            "project": todo_extra["project"],
+            "description": "(bw)# - Todo from John Smith for project .. https://my-git.org/arbitrary_username/project/issues/3",
+            "project": todo_record["project_name"],
             "priority": overrides["default_todo_priority"],
             "annotations": [],
             "tags": [],
             "due": None,  # currently not parsed for ToDos
             "entry": CREATED.replace(microsecond=0),
-            "gitlaburl": todo_extra["issue_url"],
+            "gitlaburl": todo_record["issue_url"],
             "gitlabrepo": "project",
             "gitlabstate": todo["state"],
-            "gitlabtype": todo_extra["type"],
+            "gitlabtype": todo_record["record_type"],
             "gitlabtitle": "Todo from {} for {}".format(
                 todo["author"]["name"], todo["project"]["path"]
             ),
@@ -753,26 +756,26 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": None,  # Currently not parsed for ToDos
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(todo_record).to_task_data()
 
         assert actual_output == expected_output
 
-    def test_custom_mr_priority(self, issue, mr, mr_extra, make_service):
+    def test_custom_mr_priority(self, issue, mr, mr_record, make_service):
         overrides = {"default_mr_priority": "", "import_labels_as_tags": True}
         service = make_service(**overrides)
-        gitlab_issue = service.get_issue_for_record(mr, mr_extra)
         expected_output = {
-            "project": mr_extra["project"],
+            "description": "(bw)MR#3 - Add user settings .. https://my-git.org/arbitrary_username/project/merge_requests/3",
+            "project": mr_record["project_name"],
             # A blank configured priority means *no* priority.
             "priority": None,
             "annotations": [],
             "tags": ["feature"],
             "due": DUEDATE.replace(microsecond=0),
             "entry": CREATED.replace(microsecond=0),
-            "gitlaburl": mr_extra["issue_url"],
+            "gitlaburl": mr_record["issue_url"],
             "gitlabrepo": "project",
             "gitlabstate": mr["state"],
-            "gitlabtype": mr_extra["type"],
+            "gitlabtype": mr_record["record_type"],
             "gitlabtitle": mr["title"],
             "gitlabnumber": str(mr["iid"]),
             "gitlabupdatedat": UPDATED.replace(microsecond=0),
@@ -788,25 +791,25 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(mr_record).to_task_data()
 
         assert actual_output == expected_output
 
-    def test_work_in_progress(self, service, issue, extra):
-        issue["work_in_progress"] = False
-        gitlab_issue = service.get_issue_for_record(issue, extra)
+    def test_work_in_progress(self, service, issue, issue_record):
+        issue_record["work_in_progress"] = False
 
         expected_output = {
-            "project": extra["project"],
+            "description": "(bw)Is#3 - Add user settings .. https://my-git.org/arbitrary_username/project/issues/3",
+            "project": issue_record["project_name"],
             "priority": service.config.default_priority,
             "annotations": [],
             "tags": [],
             "due": DUEDATE.replace(microsecond=0),
             "entry": CREATED.replace(microsecond=0),
-            "gitlaburl": extra["issue_url"],
+            "gitlaburl": issue_record["issue_url"],
             "gitlabrepo": "project",
             "gitlabstate": issue["state"],
-            "gitlabtype": extra["type"],
+            "gitlabtype": issue_record["record_type"],
             "gitlabtitle": issue["title"],
             "gitlabnumber": str(issue["iid"]),
             "gitlabupdatedat": UPDATED.replace(microsecond=0),
@@ -822,7 +825,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = gitlab_issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(issue_record).to_task_data()
 
         assert actual_output == expected_output
 

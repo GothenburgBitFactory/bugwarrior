@@ -9,7 +9,7 @@ from pydantic import Field, field_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service, build_default_description
 from bugwarrior.task import Date, Duration, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -115,7 +115,11 @@ class RedMineTask(Task):
     udas: RedMineUdas
 
 
-class RedMineIssue(Issue):
+class RedMineService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = RedMineTask
+    CONFIG_SCHEMA = RedMineConfig
+
     PRIORITY_MAP: dict[str, config.Priority] = {
         "Low": "L",
         "Normal": "M",
@@ -124,72 +128,15 @@ class RedMineIssue(Issue):
         "Immediate": "H",
     }
 
-    def to_taskwarrior(self) -> RedMineTask:
-        return RedMineTask(
-            project=self.get_project_name(),
-            annotations=self.extra.get("annotations", []),
-            priority=self.get_priority(),
-            udas=RedMineUdas(
-                url=self.get_issue_url(),
-                subject=self.record["subject"],
-                id=self.record["id"],
-                description=self.record.get("description", ""),
-                tracker=self.record["tracker"]["name"],
-                status=self.record["status"]["name"],
-                author=self.record["author"]["name"],
-                projectname=self.record["project"]["name"],
-                assignedto=(self.record.get("assigned_to") or {}).get("name"),
-                category=(self.record.get("category") or {}).get("name"),
-                startdate=self.record.get("start_date"),
-                createdon=self.record.get("created_on"),
-                updatedon=self.record.get("updated_on"),
-                duedate=self.record.get("due_date"),
-                estimatedhours=self.record.get("estimated_hours"),
-                spenthours=self.record.get("spent_hours"),
-            ),
-        )
-
-    def get_priority(self) -> config.Priority:
-        return self.PRIORITY_MAP.get(
-            self.record.get("priority", {}).get("name"), self.config.default_priority
-        )
-
-    def get_issue_url(self) -> str:
-        return self.config.url + "/issues/" + str(self.record["id"])
-
-    def get_project_name(self) -> str:
-        if self.config.project_name:
-            return self.config.project_name
-        # TODO: It would be nice to use the project slug (if the Redmine
-        # instance supports it), but this would require (1) an API call
-        # to get the list of projects, and then a look up between the
-        # project ID contained in self.record and the list of projects.
-        return re.sub(r"[^a-zA-Z0-9]", "", self.record["project"]["name"]).lower()
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["subject"],
-            url=self.get_issue_url(),
-            number=self.record["id"],
-            cls="issue",
-        )
-
-
-class RedMineService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = RedMineIssue
-    TASK_SCHEMA = RedMineTask
-    CONFIG_SCHEMA = RedMineConfig
-
     def __init__(
         self, config: RedMineConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
 
-        self.key = self.get_secret("key")
+        self.key = self.config.get_secret("key")
 
         password = (
-            self.get_secret("password", self.config.login)
+            self.config.get_secret("password", self.config.login)
             if self.config.login
             else None
         )
@@ -211,3 +158,51 @@ class RedMineService(Service):
         log.debug(" Found %i total.", len(issues))
         for issue in issues:
             yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> RedMineTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["subject"],
+            url=self.get_issue_url(record),
+            number=record["id"],
+            cls="issue",
+        )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority", {}).get("name"), self.config.default_priority
+        )
+        return RedMineTask(
+            description=description,
+            project=self.get_project_name(record),
+            annotations=[],
+            priority=priority,
+            udas=RedMineUdas(
+                url=self.get_issue_url(record),
+                subject=record["subject"],
+                id=record["id"],
+                description=record.get("description", ""),
+                tracker=record["tracker"]["name"],
+                status=record["status"]["name"],
+                author=record["author"]["name"],
+                projectname=record["project"]["name"],
+                assignedto=(record.get("assigned_to") or {}).get("name"),
+                category=(record.get("category") or {}).get("name"),
+                startdate=record.get("start_date"),
+                createdon=record.get("created_on"),
+                updatedon=record.get("updated_on"),
+                duedate=record.get("due_date"),
+                estimatedhours=record.get("estimated_hours"),
+                spenthours=record.get("spent_hours"),
+            ),
+        )
+
+    def get_issue_url(self, record: dict[str, Any]) -> str:
+        return self.config.url + "/issues/" + str(record["id"])
+
+    def get_project_name(self, record: dict[str, Any]) -> str:
+        if self.config.project_name:
+            return self.config.project_name
+        # TODO: It would be nice to use the project slug (if the Redmine
+        # instance supports it), but this would require (1) an API call
+        # to get the list of projects, and then a look up between the
+        # project ID contained in record and the list of projects.
+        return re.sub(r"[^a-zA-Z0-9]", "", record["project"]["name"]).lower()

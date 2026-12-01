@@ -2,7 +2,7 @@ import pytest
 
 from bugwarrior.config.validation import TemplateError
 
-from .base import DumbIssue, DumbService, DumbTask, DumbUdas
+from .base import DumbService, DumbTask, DumbUdas
 from .services.base import get_mock_service
 
 DEFAULT_DESCRIPTION = "Construct Library on Terminus"
@@ -13,6 +13,7 @@ def task():
     return DumbTask(
         project="end_of_empire",
         priority="H",
+        description=DEFAULT_DESCRIPTION,
         udas=DumbUdas(url="http://example.com", type="issue"),
     )
 
@@ -34,15 +35,12 @@ def synchronize(monkeypatch, task):
     """
     Return a callable mapping a record with the given templates applied.
 
-    The mapped task and the default description are fixed, so that each test
-    only sees what the templates changed.
+    The mapped task is fixed, so that each test only sees what the templates
+    changed.
     """
-    monkeypatch.setattr(DumbIssue, "to_taskwarrior", lambda self: task)
-    monkeypatch.setattr(
-        DumbIssue, "get_default_description", lambda self: DEFAULT_DESCRIPTION
-    )
+    monkeypatch.setattr(DumbService, "to_taskwarrior", lambda self, record: task)
 
-    def run(templates=None, add_tags=None, extra=None):
+    def run(templates=None, add_tags=None):
         overrides = {
             f"{field}_template": template
             for field, template in (templates or {}).items()
@@ -51,7 +49,7 @@ def synchronize(monkeypatch, task):
             overrides["add_tags"] = add_tags
 
         service = get_mock_service(DumbService, overrides)
-        return service.get_task_for_record({}, extra).to_task_data()
+        return service.get_task_for_record({}).to_task_data()
 
     return run
 
@@ -71,23 +69,6 @@ class TestTemplates:
 
         expected["project"] = "wat_END_OF_EMPIRE"
         assert actual == expected
-
-    def test_computed_description_does_not_hide_the_default(
-        self, synchronize, expected
-    ):
-        """
-        A service's "extra" data must not hide the default description.
-
-        Templates can read "extra" keys, and those keys have no prefix, unlike
-        UDAs. So an "extra" key named "description" must not change what
-        "{{ description }}" renders.
-        """
-        actual = synchronize(
-            {"description": "{{ description }}"},
-            extra={"description": "raw body from the service"},
-        )
-
-        assert actual["description"] == DEFAULT_DESCRIPTION
 
     def test_tag_templates(self, synchronize, expected):
         actual = synchronize(add_tags=["one", "{{ project }}"])

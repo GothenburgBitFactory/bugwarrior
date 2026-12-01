@@ -110,16 +110,12 @@ class TestDeckIssue:
         return make_service(config)
 
     def test_to_taskwarrior(self, service, record):
-        issue = service.get_issue_for_record(
-            record,
-            {
-                "board": {"title": "testboard", "id": 5},
-                "stack": {"title": "teststack", "id": 13},
-                "annotations": ["@Lena - testcomment"],
-            },
-        )
+        record["board"] = {"title": "testboard", "id": 5}
+        record["stack"] = {"title": "teststack", "id": 13}
+        record["annotations"] = ["@Lena - testcomment"]
 
         expected = {
+            "description": "(bw)Is# - check that nextcloud deck integration works",
             "annotations": ["@Lena - testcomment"],
             "entry": datetime(2022, 8, 17, 20, 16, 22, tzinfo=UTC),
             "due": datetime(2022, 11, 20, 23, 0, tzinfo=UTC),
@@ -137,7 +133,7 @@ class TestDeckIssue:
             "project": "testboard",
             "tags": ["Later"],
         }
-        actual = issue.to_taskwarrior().to_task_data()
+        actual = service.to_taskwarrior(record).to_task_data()
 
         assert actual == expected
 

@@ -2,12 +2,13 @@ from collections.abc import Generator, Iterator
 import datetime
 import logging
 import typing
+from typing import Any
 
 from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service, build_default_description
 from bugwarrior.task import Date, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -73,60 +74,23 @@ class ClickupTask(Task):
     udas: ClickupUdas
 
 
-class ClickupIssue(Issue):
-    PRIORITY_MAP = {"urgent": "H", "high": "M", "normal": "L", "low": ""}
-
-    def to_taskwarrior(self) -> ClickupTask:
-        if not self.record["project"]["hidden"]:
-            project = self.record["project"]["name"]
-        else:
-            project = None
-
-        return ClickupTask(
-            project=project,
-            priority=self.get_priority(),
-            due=self.parse_timestamp(self.record["due_date"]),
-            entry=self.parse_timestamp(self.record["date_created"]),
-            udas=ClickupUdas(
-                id=self.record["id"],
-                description=self.record["description"],
-                status=self.record["status"]["status"],
-                updated=self.parse_timestamp(self.record["date_updated"]),
-                creator=self.record["creator"]["username"],
-                url=self.record["url"],
-                listname=self.record["list"]["name"],
-                project=self.record["project"]["id"],
-                folder=self.record["folder"]["id"],
-                space=self.record["space"]["id"],
-                name=self.record["name"],
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["name"], url=self.record["url"]
-        )
-
-    @staticmethod
-    def parse_timestamp(milliseconds_unix: str | None) -> datetime.datetime | None:
-        if milliseconds_unix is None:
-            return None
-
-        seconds_unix = float(milliseconds_unix) // 1e3
-        return datetime.datetime.fromtimestamp(seconds_unix, tz=datetime.UTC)
-
-
 class ClickupService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = ClickupIssue
     TASK_SCHEMA = ClickupTask
     CONFIG_SCHEMA = ClickupConfig
+
+    PRIORITY_MAP: dict[str, config.Priority] = {
+        "urgent": "H",
+        "high": "M",
+        "normal": "L",
+        "low": "",
+    }
 
     def __init__(
         self, config: ClickupConfig, main_config: config.MainSectionConfig
     ) -> None:
         super().__init__(config, main_config)
-        self.client = ClickupClient(token=self.get_secret("token"))
+        self.client = ClickupClient(token=self.config.get_secret("token"))
 
     def is_assigned(self, issue: dict) -> bool:
         if not self.config.only_if_assigned:
@@ -145,3 +109,44 @@ class ClickupService(Service):
         for task in self.client.get_tasks_for_team(self.config.team_id):
             if self.is_assigned(task):
                 yield self.get_task_for_record(task)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> ClickupTask:
+        if not record["project"]["hidden"]:
+            project = record["project"]["name"]
+        else:
+            project = None
+
+        description = build_default_description(
+            self.main_config, title=record["name"], url=record["url"]
+        )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
+        return ClickupTask(
+            description=description,
+            project=project,
+            priority=priority,
+            due=self.parse_timestamp(record["due_date"]),
+            entry=self.parse_timestamp(record["date_created"]),
+            udas=ClickupUdas(
+                id=record["id"],
+                description=record["description"],
+                status=record["status"]["status"],
+                updated=self.parse_timestamp(record["date_updated"]),
+                creator=record["creator"]["username"],
+                url=record["url"],
+                listname=record["list"]["name"],
+                project=record["project"]["id"],
+                folder=record["folder"]["id"],
+                space=record["space"]["id"],
+                name=record["name"],
+            ),
+        )
+
+    @staticmethod
+    def parse_timestamp(milliseconds_unix: str | None) -> datetime.datetime | None:
+        if milliseconds_unix is None:
+            return None
+
+        seconds_unix = float(milliseconds_unix) // 1e3
+        return datetime.datetime.fromtimestamp(seconds_unix, tz=datetime.UTC)

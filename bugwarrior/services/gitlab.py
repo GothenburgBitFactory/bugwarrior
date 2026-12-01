@@ -10,7 +10,12 @@ import requests
 import urllib3
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -398,101 +403,8 @@ class GitlabTask(Task):
     udas: GitlabUdas
 
 
-class GitlabIssue(Issue):
-    # Override the method from parent class
-    def get_priority(self) -> config.Priority:
-        default_priority_map = {
-            "todo": self.config.default_todo_priority,
-            "merge_request": self.config.default_mr_priority,
-            "issue": self.config.default_issue_priority,
-        }
-
-        type_str = self.extra["type"]
-        default_priority = self.config.default_priority
-
-        return default_priority_map.get(type_str, default_priority)
-
-    def to_taskwarrior(self) -> GitlabTask:
-        author = self.record["author"]
-        milestone = self.record.get("milestone")
-        created = self.record["created_at"]
-        updated = self.record.get("updated_at")
-        state = self.record["state"]
-        upvotes = self.record.get("upvotes", 0)
-        downvotes = self.record.get("downvotes", 0)
-        work_in_progress = self.record.get("work_in_progress", 0)
-        # FIXME: 'assignee' api column is deprecated in favor of 'assignees'
-        assignee = self.record.get("assignee")
-        duedate = self.record.get("due_date")
-        weight = self.record.get("weight")
-        iteration = self.record.get("iteration")
-        number = (
-            self.record["id"] if self.extra["type"] == "todo" else self.record["iid"]
-        )
-        priority = self.get_priority()
-        title = (
-            "Todo from {} for {}".format(author["name"], self.extra["project"])
-            if self.extra["type"] == "todo"
-            else self.record["title"]
-        )
-        description = (
-            self.record["body"]
-            if self.extra["type"] == "todo"
-            else self.extra["description"]
-        )
-
-        if duedate is None:
-            if iteration and iteration["due_date"]:
-                duedate = iteration["due_date"]
-            elif milestone:
-                duedate = milestone["due_date"]
-
-        self.title = title
-
-        return GitlabTask(
-            project=self.extra["project"],
-            priority=priority,
-            annotations=self.extra.get("annotations", []),
-            tags=self.get_tags(),
-            due=duedate,
-            entry=created,
-            udas=GitlabUdas(
-                url=self.extra["issue_url"],
-                repo=self.extra["project"],
-                type=self.extra["type"],
-                title=title,
-                description=description,
-                milestone=(milestone or {}).get("title"),
-                number=str(number),
-                createdon=created,
-                updatedat=updated,
-                duedate=duedate,
-                state=state,
-                upvotes=upvotes,
-                downvotes=downvotes,
-                wip=work_in_progress,
-                author=(author or {}).get("username"),
-                assignee=(assignee or {}).get("username"),
-                namespace=self.extra["namespace"],
-                weight=weight,
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        return self.get_tags_from_labels(self.record.get("labels", []))
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.title,
-            url=self.extra["issue_url"],
-            number=self.record.get("iid", ""),
-            cls=self.extra["type"],
-        )
-
-
 class GitlabService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = GitlabIssue
     TASK_SCHEMA = GitlabTask
     CONFIG_SCHEMA = GitlabConfig
 
@@ -501,7 +413,7 @@ class GitlabService(Service):
     ) -> None:
         super().__init__(config, main_config)
 
-        token = self.get_secret("token", self.config.login)
+        token = self.config.get_secret("token", self.config.login)
         self.gitlab_client = GitlabClient(
             host=self.config.host,
             token=token,
@@ -560,7 +472,7 @@ class GitlabService(Service):
             notes = self.gitlab_client.get_notes(repo["id"], issue_type, issue["iid"])
             annotations = ((n["author"]["username"], n["body"]) for n in notes)
 
-        return self.build_annotations(annotations, url)
+        return build_annotations(self.main_config, annotations, url)
 
     def include_todo(
         self, repos: list[dict[str, Any]]
@@ -585,15 +497,14 @@ class GitlabService(Service):
             if self.config.project_owner_prefix:
                 projectName = repo["namespace"]["path"] + "." + projectName
             issue_url = f"{repo['web_url']}/{type_plural}/{issue['iid']}"
-            extra = {
-                "issue_url": issue_url,
-                "project": repo["path"],
-                "namespace": repo["namespace"]["full_path"],
-                "type": issue_type,
-                "annotations": self.annotations(repo, issue_url, type_plural, issue),
-                "description": self.description(issue),
-            }
-            yield self.get_task_for_record(issue, extra)
+            # Raw GitLab records have their own "type" and "description" keys.
+            issue["issue_url"] = issue_url
+            issue["project_name"] = repo["path"]
+            issue["namespace"] = repo["namespace"]["full_path"]
+            issue["record_type"] = issue_type
+            issue["annotations"] = self.annotations(repo, issue_url, type_plural, issue)
+            issue["truncated_description"] = self.description(issue)
+            yield self.get_task_for_record(issue)
 
     def _get_todo_objs(self, todos: list[GitlabTodoEntry]) -> Iterator[Task]:
         for project, todo in todos:
@@ -603,14 +514,13 @@ class GitlabService(Service):
             project_name = todo["repo"]
             if self.config.project_owner_prefix and project is not None:
                 project_name = project["namespace"]["path"] + "." + project_name
-            extra = {
-                "issue_url": todo_url,
-                "project": project_name,
-                "namespace": "todo",
-                "type": "todo",
-                "annotations": [],
-            }
-            yield self.get_task_for_record(todo, extra)
+            # Raw todos have their own "project" key.
+            todo["issue_url"] = todo_url
+            todo["project_name"] = project_name
+            todo["namespace"] = "todo"
+            todo["record_type"] = "todo"
+            todo["annotations"] = []
+            yield self.get_task_for_record(todo)
 
     def include(self, issue: GitlabIssueEntry) -> bool:
         """Return true if the issue in question should be included"""
@@ -718,3 +628,92 @@ class GitlabService(Service):
                 todos_filtered = todos
             log.debug(" Pruned down to %i todos.", len(todos_filtered))
             yield from self._get_todo_objs(todos_filtered)
+
+    def get_type_priority(self, record: dict[str, Any]) -> config.Priority:
+        """Return the default priority option that matches the type of the record."""
+        default_priority_map = {
+            "todo": self.config.default_todo_priority,
+            "merge_request": self.config.default_mr_priority,
+            "issue": self.config.default_issue_priority,
+        }
+
+        type_str = record["record_type"]
+        default_priority = self.config.default_priority
+
+        return default_priority_map.get(type_str, default_priority)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> GitlabTask:
+        author = record["author"]
+        milestone = record.get("milestone")
+        created = record["created_at"]
+        updated = record.get("updated_at")
+        state = record["state"]
+        upvotes = record.get("upvotes", 0)
+        downvotes = record.get("downvotes", 0)
+        work_in_progress = record.get("work_in_progress", 0)
+        # FIXME: 'assignee' api column is deprecated in favor of 'assignees'
+        assignee = record.get("assignee")
+        duedate = record.get("due_date")
+        weight = record.get("weight")
+        iteration = record.get("iteration")
+        number = record["id"] if record["record_type"] == "todo" else record["iid"]
+        priority = self.get_type_priority(record)
+        title = self.get_title(record)
+        body = (
+            record["body"]
+            if record["record_type"] == "todo"
+            else record["truncated_description"]
+        )
+
+        if duedate is None:
+            if iteration and iteration["due_date"]:
+                duedate = iteration["due_date"]
+            elif milestone:
+                duedate = milestone["due_date"]
+
+        description = build_default_description(
+            self.main_config,
+            title=title,
+            url=record["issue_url"],
+            number=record.get("iid", ""),
+            cls=record["record_type"],
+        )
+        return GitlabTask(
+            description=description,
+            project=record["project_name"],
+            priority=priority,
+            annotations=record.get("annotations", []),
+            tags=self.get_tags(record),
+            due=duedate,
+            entry=created,
+            udas=GitlabUdas(
+                url=record["issue_url"],
+                repo=record["project_name"],
+                type=record["record_type"],
+                title=title,
+                description=body,
+                milestone=(milestone or {}).get("title"),
+                number=str(number),
+                createdon=created,
+                updatedat=updated,
+                duedate=duedate,
+                state=state,
+                upvotes=upvotes,
+                downvotes=downvotes,
+                wip=work_in_progress,
+                author=(author or {}).get("username"),
+                assignee=(assignee or {}).get("username"),
+                namespace=record["namespace"],
+                weight=weight,
+            ),
+        )
+
+    def get_title(self, record: dict[str, Any]) -> str:
+        if record["record_type"] == "todo":
+            return "Todo from {} for {}".format(
+                record["author"]["name"], record["project_name"]
+            )
+        return record["title"]
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return self.get_tags_from_labels(record, record.get("labels", []))

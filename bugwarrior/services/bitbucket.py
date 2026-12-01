@@ -8,7 +8,12 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import (
+    Client,
+    Service,
+    build_annotations,
+    build_default_description,
+)
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -60,39 +65,18 @@ class BitbucketTask(Task):
     udas: BitbucketUdas
 
 
-class BitbucketIssue(Issue):
-    PRIORITY_MAP = {
+class BitbucketService(Service):
+    API_VERSION = 2.0
+    TASK_SCHEMA = BitbucketTask
+    CONFIG_SCHEMA = BitbucketConfig
+
+    PRIORITY_MAP: dict[str, config.Priority] = {
         "trivial": "L",
         "minor": "L",
         "major": "M",
         "critical": "H",
         "blocker": "H",
     }
-
-    def to_taskwarrior(self) -> BitbucketTask:
-        return BitbucketTask(
-            project=self.extra["project"],
-            priority=self.get_priority(),
-            annotations=self.extra["annotations"],
-            udas=BitbucketUdas(
-                title=self.record["title"], url=self.extra["url"], id=self.record["id"]
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["title"],
-            url=self.extra["url"],
-            number=self.record["id"],
-            cls="issue",
-        )
-
-
-class BitbucketService(Service):
-    API_VERSION = 2.0
-    ISSUE_CLASS = BitbucketIssue
-    TASK_SCHEMA = BitbucketTask
-    CONFIG_SCHEMA = BitbucketConfig
 
     BASE_API2 = "https://api.bitbucket.org/2.0"
     BASE_URL = "https://bitbucket.org/"
@@ -102,7 +86,7 @@ class BitbucketService(Service):
     ) -> None:
         super().__init__(config, main_config)
 
-        oauth = (self.config.key, self.get_secret("secret", self.config.key))
+        oauth = (self.config.key, self.config.get_secret("secret", self.config.key))
         refresh_token = self.main_config.data.get("bitbucket_refresh_token")
 
         if refresh_token:
@@ -163,7 +147,8 @@ class BitbucketService(Service):
         response = self.get_collection(
             f"/repositories/{tag}/pullrequests/{issue['id']}/comments"
         )
-        return self.build_annotations(
+        return build_annotations(
+            self.main_config,
             (
                 (comment["user"]["username"], comment["content"]["raw"])
                 for comment in response
@@ -220,12 +205,10 @@ class BitbucketService(Service):
             if self.config.project_owner_prefix:
                 projectName = tagParts[0] + "." + projectName
             url = issue["links"]["html"]["href"]
-            extras = {
-                "project": projectName,
-                "url": url,
-                "annotations": self.get_annotations(tag, issue, url),
-            }
-            yield self.get_task_for_record(issue, extras)
+            issue["project"] = projectName
+            issue["url"] = url
+            issue["annotations"] = self.get_annotations(tag, issue, url)
+            yield self.get_task_for_record(issue)
 
         if self.config.include_merge_requests:
             pull_requests = functools.reduce(
@@ -252,9 +235,28 @@ class BitbucketService(Service):
                 url = self.BASE_URL + "/".join(
                     issue["links"]["html"]["href"].split("/")[3:]
                 ).replace("pullrequests", "pullrequest")
-                extras = {
-                    "project": projectName,
-                    "url": url,
-                    "annotations": self.get_annotations(tag, issue, url),
-                }
-                yield self.get_task_for_record(issue, extras)
+                issue["project"] = projectName
+                issue["url"] = url
+                issue["annotations"] = self.get_annotations(tag, issue, url)
+                yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> BitbucketTask:
+        description = build_default_description(
+            self.main_config,
+            title=record["title"],
+            url=record["url"],
+            number=record["id"],
+            cls="issue",
+        )
+        priority = self.PRIORITY_MAP.get(
+            record.get("priority"), self.config.default_priority
+        )
+        return BitbucketTask(
+            description=description,
+            project=record["project"],
+            priority=priority,
+            annotations=record["annotations"],
+            udas=BitbucketUdas(
+                title=record["title"], url=record["url"], id=record["id"]
+            ),
+        )
