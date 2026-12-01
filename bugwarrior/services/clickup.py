@@ -76,6 +76,13 @@ class ClickupTask(Task):
 class ClickupIssue(Issue):
     PRIORITY_MAP = {"urgent": "H", "high": "M", "normal": "L", "low": ""}
 
+    def get_priority(self) -> config.Priority:
+        # ClickUp returns the priority as an object, or null when unset.
+        priority = self.record.get("priority") or {}
+        return self.PRIORITY_MAP.get(
+            priority.get("priority"), self.config.default_priority
+        )
+
     def to_taskwarrior(self) -> ClickupTask:
         if not self.record["project"]["hidden"]:
             project = self.record["project"]["name"]
