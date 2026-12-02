@@ -9,7 +9,7 @@ from typing import Any
 
 from jira.client import JIRA as BaseJIRA
 from jira.exceptions import JIRAError
-from pydantic import BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BeforeValidator, Field, PrivateAttr, model_validator
 from requests.cookies import RequestsCookieJar
 
 from bugwarrior import config
@@ -155,15 +155,11 @@ class JiraUdas(Udas):
     """Service-specific UDAs contributed by Jira.
 
     A user can turn any Jira field into a UDA with the "extra_fields" option.
-    Those names are only known when bugwarrior runs, so extra keys are allowed
-    here.
+    Those names are only known when bugwarrior runs, so they are kept apart
+    from the declared fields, in "extra_fields".
     """
 
     PREFIX = "jira"
-
-    model_config = ConfigDict(extra="allow")
-
-    __pydantic_extra__: dict[str, Any] = {}
 
     UNIQUE_KEY = ("url",)
 
@@ -178,6 +174,11 @@ class JiraUdas(Udas):
     subtasks: String = Field(title="Jira Subtasks")
     parent: String = Field(title="Jira Parent")
 
+    # Values of the user's "extra_fields", by label. A label can be the name
+    # of a field declared above, such as "estimate", so the values cannot be
+    # stored as extra fields of the model.
+    _extra_fields: dict[str, Any] = PrivateAttr(default_factory=dict)
+
     def to_task_data(self) -> dict[str, Any]:
         """Return the UDAs with their Taskwarrior field names.
 
@@ -185,11 +186,7 @@ class JiraUdas(Udas):
         declared in their taskrc, so it is written as is. PREFIX is added only
         to the fields declared on this class.
         """
-        extra = self.__pydantic_extra__
-        return {
-            name if name in extra else self._taskwarrior_name(name): value
-            for name, value in self.model_dump().items()
-        }
+        return {**super().to_task_data(), **self._extra_fields}
 
 
 class JiraTask(Task):
@@ -211,6 +208,19 @@ class JiraIssue(Issue):
     }
 
     def to_taskwarrior(self) -> JiraTask:
+        udas = JiraUdas(
+            issuetype=self.get_issue_type(),
+            url=self.get_url(),
+            id=self.record["key"],
+            description=self.extra.get("body"),
+            summary=self.get_summary(),
+            estimate=self.get_estimate(),
+            fixversion=self.get_fix_version(),
+            status=self.get_status(),
+            subtasks=self.get_subtasks(),
+            parent=self.get_parent(),
+        )
+        udas._extra_fields = self.get_extra_fields()
         return JiraTask(
             project=self.get_project(),
             priority=self.get_priority(),
@@ -218,19 +228,7 @@ class JiraIssue(Issue):
             tags=self.get_tags(),
             due=self.get_due(),
             entry=self.get_entry(),
-            udas=JiraUdas(
-                issuetype=self.get_issue_type(),
-                url=self.get_url(),
-                id=self.record["key"],
-                description=self.extra.get("body"),
-                summary=self.get_summary(),
-                estimate=self.get_estimate(),
-                fixversion=self.get_fix_version(),
-                status=self.get_status(),
-                subtasks=self.get_subtasks(),
-                parent=self.get_parent(),
-                **self.get_extra_fields(),
-            ),
+            udas=udas,
         )
 
     def get_extra_fields(self) -> dict[str, Any]:

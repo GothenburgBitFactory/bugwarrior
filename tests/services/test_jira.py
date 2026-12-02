@@ -246,6 +246,17 @@ class TestJiraIssue:
         assert data["myextra"] == "foo"
         assert "jiramyextra" not in data
 
+    def test_extra_field_label_can_match_a_jira_uda_name(self, make_service, record):
+        # "estimate" is also the name of the field behind the "jiraestimate" UDA.
+        with mock.patch("jira.client.JIRA._get_json"):
+            service = make_service(extra_fields=["estimate:customfield_10000"])
+        extra = {"annotations": [], "body": "", "sprint_field_names": []}
+
+        data = service.get_task_for_record(record, extra).to_task_data()
+
+        assert data["estimate"] == "foo"
+        assert data["jiraestimate"] == ESTIMATION / 60 / 60
+
     def test_get_due(self, service, record_with_due):
         issue = service.get_issue_for_record(
             record_with_due, extra={"sprint_field_names": service.sprint_field_names}

@@ -151,6 +151,48 @@ def test_duration_round_trips_through_taskwarrior(config_environment, spent, exp
     assert task["samplespent"] == emitted
 
 
+@pytest.mark.parametrize(("flag", "expected"), [(True, 1), (False, 0)])
+def test_boolean_is_stored_as_an_integer_in_a_numeric_uda(flag, expected):
+    # Services pass JSON booleans such as GitHub's "draft" to numeric UDAs.
+    number = SampleTask(udas=sample_udas(number=flag)).to_task_data()["samplenumber"]
+
+    assert type(number) is int
+    assert number == expected
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_boolean_numeric_uda_is_accepted_by_taskwarrior(config_environment, flag):
+    """
+    Taskwarrior must accept a boolean which a service gave to a numeric UDA.
+
+    Taskwarrior rejects "True" and "False" as numeric values, so the boolean
+    must reach it as 0 or 1.
+    """
+    emitted = SampleTask(udas=sample_udas(number=flag)).to_task_data()["samplenumber"]
+    tw = TaskWarriorShellout(
+        config_filename=str(config_environment.taskrc),
+        config_overrides={"uda": {"samplenumber": {"type": "numeric"}}},
+        marshal=True,
+    )
+    tw.task_add(description="flag", samplenumber=emitted)
+
+    _, task = tw.get_task(description="flag")
+
+    assert task["samplenumber"] == int(flag)
+
+
+def test_date_field_accepts_a_date():
+    task = SampleTask(udas=sample_udas(), due=datetime.date(2024, 1, 1))
+
+    assert task.due == datetime.datetime(2024, 1, 1, tzinfo=datetime.UTC)
+
+
+def test_date_field_rejects_an_unsupported_type():
+    # A raw TypeError would escape the handlers which report a ValidationError.
+    with pytest.raises(ValidationError):
+        SampleTask(udas=sample_udas(), due=1704067200)
+
+
 def test_base_udas_has_no_udas():
     assert Udas.serialize() == {}
 
