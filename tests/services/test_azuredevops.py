@@ -2,6 +2,8 @@ from datetime import UTC, datetime
 from unittest import mock
 
 import pytest
+import requests
+import responses
 
 from bugwarrior.services.azuredevops import (
     AzureDevopsIssue,
@@ -148,12 +150,269 @@ class TestAzureDevopsConfig:
 
         assert_validation_error(config, "[myservice]\nproject  <- Field required")
 
-    def test_validate_config_no_PAT(self, config, assert_validation_error):
+    def test_validate_config_no_PAT(self, config):
         config["myservice"].update(
             {"organization": "http://one.com/", "project": "test_project"}
         )
 
-        assert_validation_error(config, "[myservice]\nPAT  <- Field required")
+        validate(config)
+
+
+def test_entra_auth_without_pat():
+    credential = mock.MagicMock()
+    credential.get_token.return_value.token = "entra-token"
+    identity = mock.MagicMock()
+    identity.DefaultAzureCredential.return_value = credential
+    with mock.patch.dict("sys.modules", {"azure.identity": identity}):
+        service = get_mock_service(
+            AzureDevopsService, {k: v for k, v in SERVICE_CONFIG.items() if k != "PAT"}
+        )
+    credential.get_token.assert_called_once_with(
+        "499b84ac-1321-427f-aa17-267ca6975798/.default"
+    )
+    assert service.client.session.headers["authorization"] == "Bearer entra-token"
+
+
+def test_entra_missing_extra_has_install_guidance(caplog):
+    with (
+        mock.patch.dict("sys.modules", {"azure.identity": None}),
+        pytest.raises(SystemExit),
+    ):
+        get_mock_service(
+            AzureDevopsService, {k: v for k, v in SERVICE_CONFIG.items() if k != "PAT"}
+        )
+    assert "bugwarrior[entra]" in caplog.text
+
+
+def test_entra_credential_failure_has_guidance(caplog):
+    identity = mock.MagicMock()
+    identity.DefaultAzureCredential.return_value.get_token.side_effect = RuntimeError(
+        "failed"
+    )
+    with (
+        mock.patch.dict("sys.modules", {"azure.identity": identity}),
+        pytest.raises(SystemExit),
+    ):
+        get_mock_service(
+            AzureDevopsService, {k: v for k, v in SERVICE_CONFIG.items() if k != "PAT"}
+        )
+    assert "DefaultAzureCredential" in caplog.text
+    assert "az login" in caplog.text
+
+
+def test_entra_401_does_not_instruct_user_to_check_pat(caplog):
+    identity = mock.MagicMock()
+    identity.DefaultAzureCredential.return_value.get_token.return_value.token = "token"
+    with mock.patch.dict("sys.modules", {"azure.identity": identity}):
+        service = get_mock_service(
+            AzureDevopsService, {k: v for k, v in SERVICE_CONFIG.items() if k != "PAT"}
+        )
+    service.client.session.post = mock.Mock(return_value=mock.Mock(status_code=401))
+    with pytest.raises(SystemExit):
+        service.client.get_work_items_from_query("SELECT [System.Id] FROM workitems")
+    assert "DefaultAzureCredential" in caplog.text
+    assert "check 'PAT'" not in caplog.text
+
+
+@pytest.mark.parametrize("pat", ["myPAT", ":myPAT", "@oracle:eval:unused"])
+def test_pat_auth_preserves_basic_and_oracle(pat):
+    with mock.patch(
+        "bugwarrior.config.secrets.get_service_password", return_value="myPAT"
+    ) as secret:
+        service = get_mock_service(AzureDevopsService, {**SERVICE_CONFIG, "PAT": pat})
+    assert service.client.session.headers["authorization"] == "Basic Om15UEFU"
+    assert secret.called == pat.startswith("@oracle:")
+
+
+def test_empty_configured_pat_uses_keyring():
+    with mock.patch(
+        "bugwarrior.config.secrets.get_service_password", return_value="myPAT"
+    ) as secret:
+        service = get_mock_service(AzureDevopsService, {**SERVICE_CONFIG, "PAT": ""})
+    secret.assert_called_once()
+    assert service.client.session.headers["authorization"] == "Basic Om15UEFU"
+
+
+def test_pat_401_guides_pat_user(caplog):
+    service = get_mock_service(AzureDevopsService, SERVICE_CONFIG)
+    service.client.session.post = mock.Mock(return_value=mock.Mock(status_code=401))
+    with pytest.raises(SystemExit):
+        service.client.get_work_items_from_query("query")
+    assert "check 'PAT'" in caplog.text
+
+
+@pytest.mark.parametrize("mode", ["pat", "entra"])
+@pytest.mark.parametrize("endpoint", ["query", "work_item", "comments"])
+@responses.activate
+def test_403_reports_permissions_guidance(mode, endpoint, record, caplog):
+    identity = mock.MagicMock()
+    identity.DefaultAzureCredential.return_value.get_token.return_value.token = "token"
+    config = (
+        SERVICE_CONFIG
+        if mode == "pat"
+        else {k: v for k, v in SERVICE_CONFIG.items() if k != "PAT"}
+    )
+    with mock.patch.dict("sys.modules", {"azure.identity": identity}):
+        client = get_mock_service(AzureDevopsService, config).client
+    url = {
+        "query": f"{client.base_url}/wiql",
+        "work_item": f"{client.base_url}/workitems/1",
+        "comments": record["_links"]["workItemComments"]["href"],
+    }[endpoint]
+    responses.add(
+        responses.POST if endpoint == "query" else responses.GET,
+        url,
+        status=403,
+        json={"message": "Access denied"},
+    )
+
+    request = {
+        "query": lambda: client.get_work_items_from_query("query"),
+        "work_item": lambda: client.get_work_item(1),
+        "comments": lambda: client.get_workitem_comments(record),
+    }[endpoint]
+    with pytest.raises(SystemExit) as exc:
+        request()
+
+    assert exc.value.code == 1
+    assert "HTTP 403" in caplog.text
+    assert "permissions" in caplog.text.lower()
+    assert "project" in caplog.text.lower()
+    assert "myPAT" not in caplog.text
+    assert "token" not in caplog.text.lower()
+
+
+@pytest.mark.parametrize("mode", ["pat", "entra"])
+@pytest.mark.parametrize("endpoint", ["work_item", "comments"])
+def test_get_401_reports_authentication_guidance(mode, endpoint, record, caplog):
+    identity = mock.MagicMock()
+    identity.DefaultAzureCredential.return_value.get_token.return_value.token = "token"
+    config = (
+        SERVICE_CONFIG
+        if mode == "pat"
+        else {k: v for k, v in SERVICE_CONFIG.items() if k != "PAT"}
+    )
+    with mock.patch.dict("sys.modules", {"azure.identity": identity}):
+        service = get_mock_service(AzureDevopsService, config)
+    response = mock.Mock(status_code=401)
+    service.client.session.get = mock.Mock(return_value=response)
+
+    def request():
+        if endpoint == "work_item":
+            return service.client.get_work_item(1)
+        return service.client.get_workitem_comments(record)
+
+    with pytest.raises(SystemExit) as exc:
+        request()
+
+    assert exc.value.code == 1
+    assert "HTTP 401" in caplog.text
+    assert ("check 'PAT'" in caplog.text) == (mode == "pat")
+    assert ("DefaultAzureCredential" in caplog.text) == (mode == "entra")
+    response.json.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["pat", "entra"])
+def test_comment_link_rejects_cross_origin_without_sending_credentials(mode, record):
+    identity = mock.MagicMock()
+    identity.DefaultAzureCredential.return_value.get_token.return_value.token = "token"
+    config = (
+        SERVICE_CONFIG
+        if mode == "pat"
+        else {k: v for k, v in SERVICE_CONFIG.items() if k != "PAT"}
+    )
+    with mock.patch.dict("sys.modules", {"azure.identity": identity}):
+        client = get_mock_service(AzureDevopsService, config).client
+    record["_links"]["workItemComments"]["href"] = "https://attacker.example/comments"
+    with (
+        mock.patch.object(client.session, "send") as send,
+        pytest.raises(ValueError, match="Untrusted Azure DevOps comment URL"),
+    ):
+        client.get_workitem_comments(record)
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://dev.azure.com/comments",
+        "https://dev.azure.com.attacker.example/comments",
+        "https://dev.azure.com@attacker.example/comments",
+        "https://user@dev.azure.com/comments",
+        "https://dev.azure.com:444/comments",
+        "https://dev.azure.com:0/comments",
+        "https://dev.azure.com:bad/comments",
+        "//dev.azure.com/comments",
+        "https://dev.azure.com\\@attacker.example/comments",
+        "https://dev.azure.com/\ncomments",
+    ],
+)
+def test_comment_link_rejects_unsafe_urls(url, record):
+    client = get_mock_service(AzureDevopsService, SERVICE_CONFIG).client
+    record["_links"]["workItemComments"]["href"] = url
+    with (
+        mock.patch.object(client.session, "send") as send,
+        pytest.raises(ValueError, match="Untrusted Azure DevOps comment URL"),
+    ):
+        client.get_workitem_comments(record)
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("host", "url"),
+    [
+        (
+            "dev.azure.com",
+            "https://DEV.AZURE.COM:443/org/project/_apis/wit/comments?api-version=7.1",
+        ),
+        (
+            "example.visualstudio.com",
+            "https://example.visualstudio.com/org/_apis/wit/comments",
+        ),
+        (
+            "ado.example.com:8443/tfs",
+            "https://ado.example.com:8443/tfs/project/_apis/wit/comments",
+        ),
+    ],
+)
+@responses.activate
+def test_comment_link_accepts_configured_https_origin(host, url, record):
+    client = get_mock_service(
+        AzureDevopsService, {**SERVICE_CONFIG, "host": host}
+    ).client
+    record["_links"]["workItemComments"]["href"] = url
+    responses.add(responses.GET, url, json={"comments": [{"text": "hello"}]})
+    assert client.get_workitem_comments(record) == [{"text": "hello"}]
+    assert responses.calls[0].request.headers["Authorization"] == "Basic Om15UEFU"
+
+
+@pytest.mark.parametrize("endpoint", ["work_item", "query", "comments"])
+@responses.activate
+def test_authenticated_requests_reject_redirects(endpoint, record):
+    client = get_mock_service(AzureDevopsService, SERVICE_CONFIG).client
+    comment_url = record["_links"]["workItemComments"]["href"]
+    url = {
+        "work_item": f"{client.base_url}/workitems/1",
+        "query": f"{client.base_url}/wiql",
+        "comments": comment_url,
+    }[endpoint]
+    method = responses.POST if endpoint == "query" else responses.GET
+    responses.add(
+        method, url, status=302, headers={"Location": "http://dev.azure.com/steal"}
+    )
+    responses.add(responses.GET, "http://dev.azure.com/steal", json={}, status=200)
+
+    def request():
+        if endpoint == "query":
+            client.get_work_items_from_query("query")
+        elif endpoint == "work_item":
+            client.get_work_item(1)
+        else:
+            client.get_workitem_comments(record)
+
+    with pytest.raises(requests.HTTPError, match="redirects are not allowed"):
+        request()
+    assert len(responses.calls) == 1
 
 
 class TestAzureDevopsService:

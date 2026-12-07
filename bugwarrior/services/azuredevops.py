@@ -4,7 +4,7 @@ import logging
 import re
 import sys
 from typing import Annotated, Any, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from pydantic import BeforeValidator, Field
 import requests
@@ -21,7 +21,7 @@ EscapedStr = Annotated[str, BeforeValidator(quote)]
 class AzureDevopsConfig(config.ServiceConfig):
     service: Literal["azuredevops"]
     KEYRING_SERVICE = "azuredevops://{organization}@{host}"
-    PAT: str
+    PAT: str | None = None
     project: EscapedStr
     organization: EscapedStr
 
@@ -44,10 +44,34 @@ def format_item(item: str | None) -> str | None:
 
 
 class AzureDevopsClient(Client):
-    def __init__(self, pat: str, org: str, project: str, host: str) -> None:
-        if pat[0] != ":":
-            pat = f":{pat}"
-        self.pat = base64.b64encode(pat.encode("ascii")).decode("ascii")
+    def __init__(self, pat: str | None, org: str, project: str, host: str) -> None:
+        if pat is not None:
+            if not pat.startswith(":"):
+                pat = f":{pat}"
+            self.pat = base64.b64encode(pat.encode("ascii")).decode("ascii")
+            authorization = f"Basic {self.pat}"
+        else:
+            try:
+                from azure.identity import DefaultAzureCredential
+            except ImportError:
+                log.critical(
+                    "Azure DevOps Entra authentication requires 'bugwarrior[entra]'."
+                )
+                sys.exit(1)
+
+            try:
+                credential = DefaultAzureCredential()
+                token = credential.get_token(
+                    "499b84ac-1321-427f-aa17-267ca6975798/.default"
+                )
+            except Exception as exc:  # noqa: BLE001 - credential providers raise various errors
+                log.critical(
+                    "Azure DevOps DefaultAzureCredential failed: %s. "
+                    "Configure Azure credentials or sign in with 'az login'.",
+                    exc,
+                )
+                sys.exit(1)
+            authorization = f"Bearer {token.token}"
         self.organization = org
         self.project = project
         self.host = host
@@ -55,29 +79,57 @@ class AzureDevopsClient(Client):
         self.session = requests.Session()
         self.session.headers.update(
             {
-                "authorization": f"Basic {self.pat}",
+                "authorization": authorization,
                 "accept": "application/json",
                 "content-type": "application/json",
             }
         )
         self.params = {"api-version": "6.0-preview.2"}
 
+    def _check_authentication(self, resp: requests.Response) -> None:
+        if 300 <= resp.status_code < 400:
+            raise requests.HTTPError(
+                "Azure DevOps redirects are not allowed", response=resp
+            )
+        if resp.status_code == 401:
+            if self.session.headers["authorization"].startswith("Basic "):
+                log.critical(
+                    "HTTP 401 - Error authenticating! Please check 'PAT' in the configuration"
+                )
+            else:
+                log.critical(
+                    "HTTP 401 - Azure DevOps rejected the Entra token. Check the "
+                    "DefaultAzureCredential identity and its Azure DevOps access."
+                )
+            sys.exit(1)
+        if resp.status_code == 403:
+            log.critical(
+                "HTTP 403 - Azure DevOps access forbidden. Check the identity's "
+                "organization and project access, work item permissions, and PAT scopes "
+                "if using a PAT."
+            )
+            sys.exit(1)
+
     def get_work_item(self, workitemid: str | int) -> dict[str, Any]:
         queryset = self.params.copy()
         queryset.update({"$expand": "all"})
         resp = self.session.get(
-            f"{self.base_url}/workitems/{workitemid}", params=queryset
+            f"{self.base_url}/workitems/{workitemid}",
+            params=queryset,
+            allow_redirects=False,
         )
+        self._check_authentication(resp)
         return resp.json()
 
     def get_work_items_from_query(self, query: str) -> list[int]:
         data = str({"query": query})
-        resp = self.session.post(f"{self.base_url}/wiql", data=data, params=self.params)
-        if resp.status_code == 401:
-            log.critical(
-                "HTTP 401 - Error authenticating! Please check 'PAT' in the configuration"
-            )
-            sys.exit(1)
+        resp = self.session.post(
+            f"{self.base_url}/wiql",
+            data=data,
+            params=self.params,
+            allow_redirects=False,
+        )
+        self._check_authentication(resp)
         if (
             resp.status_code == 400
             and resp.json()["typeKey"]
@@ -94,7 +146,27 @@ class AzureDevopsClient(Client):
         self, workitem: dict[str, Any]
     ) -> list[dict[str, Any]] | None:
         comment_link = workitem["_links"]["workItemComments"]["href"]
-        resp = self.session.get(comment_link)
+        try:
+            link = urlsplit(comment_link)
+            trusted = urlsplit(self.base_url)
+            valid = (
+                isinstance(comment_link, str)
+                and not any(
+                    ord(c) <= 32 or ord(c) == 127 or c == "\\" for c in comment_link
+                )
+                and link.scheme == "https"
+                and link.username is None
+                and link.password is None
+                and link.hostname == trusted.hostname
+                and (link.port if link.port is not None else 443)
+                == (trusted.port if trusted.port is not None else 443)
+            )
+        except (TypeError, ValueError):
+            valid = False
+        if not valid:
+            raise ValueError("Untrusted Azure DevOps comment URL")
+        resp = self.session.get(comment_link, allow_redirects=False)
+        self._check_authentication(resp)
         return resp.json().get("comments", None)
 
     def get_parent_name(self, workitem: dict[str, Any]) -> str | None:
@@ -183,7 +255,7 @@ class AzureDevopsService(Service):
     ) -> None:
         super().__init__(config, main_config)
         self.client = AzureDevopsClient(
-            pat=self.get_secret("PAT"),
+            pat=self.get_secret("PAT") if self.config.PAT is not None else None,
             project=self.config.project,
             org=self.config.organization,
             host=self.config.host,
