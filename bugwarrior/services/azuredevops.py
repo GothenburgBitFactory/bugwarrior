@@ -62,6 +62,8 @@ class AzureDevopsClient(Client):
             try:
                 credential = DefaultAzureCredential()
                 token = credential.get_token(
+                    # Azure DevOps resource ID; /.default requests its configured permissions.
+                    # https://learn.microsoft.com/en-us/azure/devops/cli/entra-tokens
                     "499b84ac-1321-427f-aa17-267ca6975798/.default"
                 )
             except Exception as exc:  # noqa: BLE001 - credential providers raise various errors
