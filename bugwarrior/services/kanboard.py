@@ -10,6 +10,7 @@ from kanboard import Client
 from pydantic import Field, computed_field
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -118,7 +119,11 @@ class KanboardService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> KanboardTask:
         task_id = int(record["id"])
         project_name = record["project_name"]
+        description = Description(
+            title=record["title"], url=record["url"], number=task_id
+        )
         return KanboardTask(
+            description=description,
             project=re.sub(r"[^a-zA-Z0-9]", "_", project_name).strip("_"),
             priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
@@ -133,11 +138,6 @@ class KanboardService(Service):
                 projectname=project_name,
                 url=record["url"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["title"], url=record["url"], number=int(record["id"])
         )
 
 

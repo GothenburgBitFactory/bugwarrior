@@ -8,6 +8,7 @@ import pydantic
 from pydantic import Field
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import String, Task, Udas
 
@@ -224,7 +225,14 @@ class PhabricatorService(Service):
         yield from self.revisions()
 
     def to_taskwarrior(self, record: dict[str, Any]) -> PhabricatorTask:
+        description = Description(
+            title=record["title"],
+            url=record["uri"],
+            number=record["uri"].split("/")[-1],
+            kind="PR" if record["type"] == "pull_request" else "Is",
+        )
         return PhabricatorTask(
+            description=description,
             project=record["project"],
             priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
@@ -234,12 +242,4 @@ class PhabricatorService(Service):
                 type=record["type"],
                 id=record["uri"].split("/")[-1],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["title"],
-            url=record["uri"],
-            number=record["uri"].split("/")[-1],
-            cls=record["type"],
         )

@@ -11,6 +11,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -147,7 +148,13 @@ class TracService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TracTask:
+        description = Description(
+            title=record["summary"],
+            url=record["url"],
+            number=record["number"] if "number" in record else record["id"],
+        )
         return TracTask(
+            description=description,
             project=record["project_name"],
             priority=self.get_priority(record.get("priority")),
             annotations=record["annotations"],
@@ -157,14 +164,4 @@ class TracService(Service):
                 number=record["number"],
                 component=record["component"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        if "number" in record:
-            number = record["number"]
-        else:
-            number = record["id"]
-
-        return self.build_default_description(
-            title=record["summary"], url=record["url"], number=number, cls="issue"
         )

@@ -2,6 +2,8 @@ from unittest import mock
 
 from bugwarrior.services import bts
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = bts.BTSService
 
 SERVICE_CONFIG = {"service": "bts", "email": "irl@debian.org", "packages": "bugwarrior"}
@@ -35,6 +37,7 @@ class TestBTSService:
         record = service._record_for_bug(FakeBTSBug)
 
         expected_output = {
+            "description": "(bw)Is#810629 - ITP: bugwarrior -- Pull tickets fro .. https://bugs.debian.org/810629",
             "priority": service.PRIORITY_MAP[FakeBTSBug.severity],
             "annotations": [],
             "btsurl": "https://bugs.debian.org/" + str(FakeBTSBug.bug_num),
@@ -45,7 +48,7 @@ class TestBTSService:
             "btsforwarded": FakeBTSBug.forwarded,
             "btsstatus": FakeBTSBug.pending,
         }
-        actual_output = service.to_taskwarrior(record).to_task_data()
+        actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 

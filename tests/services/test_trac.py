@@ -2,6 +2,8 @@ import pytest
 
 from bugwarrior.services.trac import TracService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = TracService
 
 SERVICE_CONFIG = {
@@ -58,6 +60,7 @@ class TestTracIssue:
         record["annotations"] = ["alpha", "beta"]
         record["project_name"] = "some project"
         expected_output = {
+            "description": "(bw)Is#204 - Some Summary .. http://some/url.com/",
             "project": record["project_name"],
             "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": record["annotations"],
@@ -66,7 +69,7 @@ class TestTracIssue:
             "tracnumber": record["number"],
             "traccomponent": record["component"],
         }
-        actual_output = service.to_taskwarrior(record).to_task_data()
+        actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 

@@ -10,6 +10,7 @@ import requests
 
 from bugwarrior import config
 from bugwarrior.config import Priority
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -155,7 +156,11 @@ class BTSService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BTSTask:
+        description = Description(
+            title=record["subject"], url=record["url"], number=record["number"]
+        )
         return BTSTask(
+            description=description,
             priority=self.get_priority(record.get("severity")),
             annotations=record.get("annotations", []),
             udas=BTSUdas(
@@ -167,12 +172,4 @@ class BTSService(Service):
                 forwarded=record["forwarded"],
                 status=record["status"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["subject"],
-            url=record["url"],
-            number=record["number"],
-            cls="issue",
         )

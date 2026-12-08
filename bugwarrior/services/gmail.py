@@ -18,6 +18,7 @@ import googleapiclient.discovery
 from pydantic import Field
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import String, Task, Udas
 
@@ -181,7 +182,11 @@ class GmailService(Service):
             yield self.get_task_for_record(thread)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GmailTask:
+        description = Description(
+            title=record["subject"], url=record["url"], number=record["id"]
+        )
         return GmailTask(
+            description=description,
             annotations=self.get_annotations(record),
             entry=self.get_entry(record["internal_date"]),
             tags=[
@@ -198,11 +203,6 @@ class GmailService(Service):
                 snippet=record["last_message_snippet"],
                 labels=" ".join(sorted(record["labels"])),
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["subject"], url=record["url"], number=record["id"], cls="issue"
         )
 
     def get_annotations(self, record: dict[str, Any]) -> list[str]:

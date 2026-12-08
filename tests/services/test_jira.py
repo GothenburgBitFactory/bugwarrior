@@ -8,6 +8,8 @@ from bugwarrior.config import validation
 from bugwarrior.config.load import format_config
 from bugwarrior.services.jira import JiraExtraFields, JiraService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = JiraService
 
 SERVICE_CONFIG = {
@@ -131,6 +133,7 @@ class TestJiraIssue:
         record["body"] = "issue body"
 
         expected_output = {
+            "description": "(bw)Is#10 - lkjaldsfjaldf .. http://one",
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
             "annotations": record["annotations"],
@@ -155,7 +158,7 @@ class TestJiraIssue:
             return url
 
         with mock.patch.object(service, "get_url", side_effect=get_url):
-            actual_output = service.to_taskwarrior(record).to_task_data()
+            actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 
@@ -169,6 +172,7 @@ class TestJiraIssue:
         record["annotations"] = ["an annotation"]
 
         expected_output = {
+            "description": "(bw)Is#10 - lkjaldsfjaldf .. http://one",
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
             "annotations": record["annotations"],
@@ -193,7 +197,7 @@ class TestJiraIssue:
             return url
 
         with mock.patch.object(service, "get_url", side_effect=get_url):
-            actual_output = service.to_taskwarrior(record).to_task_data()
+            actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 

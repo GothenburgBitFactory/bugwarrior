@@ -6,6 +6,7 @@ import responses
 from bugwarrior.services.pivotaltracker import PivotalTrackerService
 
 from ..base import validate
+from .base import to_taskwarrior
 
 PROJECT = {
     "account_id": 100,
@@ -250,6 +251,7 @@ class TestPivotalTrackerIssue:
 
     def test_to_taskwarrior(self, service):
         expected_output = {
+            "description": "(bw)Story#561 - Tractor beam loses power intermitte .. http://localhost/story/show/561",
             "annotations": COMPUTED["annotations"],
             "pivotalclosed": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
             "pivotalcreated": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
@@ -268,7 +270,7 @@ class TestPivotalTrackerIssue:
             "project": "death_star",
             "tags": ["look_sir_metal"],
         }
-        actual_output = service.to_taskwarrior({**STORY, **COMPUTED}).to_task_data()
+        actual_output = to_taskwarrior(service, {**STORY, **COMPUTED}).to_task_data()
         assert actual_output == expected_output
 
     def test_issues(self, service):

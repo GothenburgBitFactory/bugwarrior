@@ -13,6 +13,7 @@ from pydantic import BeforeValidator, Field
 
 from bugwarrior import config
 from bugwarrior.config.schema import StrippedTrailingSlashUrl
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
@@ -265,7 +266,11 @@ class BugzillaService(Service):
                     return _ensure_datetime(h["when"]).isoformat()
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BugzillaTask:
+        description = Description(
+            title=record["summary"], url=record["url"], number=record["id"]
+        )
         return BugzillaTask(
+            description=description,
             project=record["component"],
             priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
@@ -279,11 +284,6 @@ class BugzillaService(Service):
                 needinfo=record.get("needinfo_since"),
                 assignedon=record.get("assigned_on"),
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["summary"], url=record["url"], number=record["id"], cls="issue"
         )
 
 

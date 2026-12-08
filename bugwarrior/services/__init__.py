@@ -16,6 +16,7 @@ import requests
 
 from bugwarrior.config import schema, secrets
 from bugwarrior.config.validation import raise_template_error
+from bugwarrior.description import Description
 from bugwarrior.urls import get_processed_url
 
 if TYPE_CHECKING:
@@ -92,15 +93,6 @@ class Service(abc.ABC):
         """
         raise NotImplementedError()
 
-    @abc.abstractmethod
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        """Return a default description for the task of this record.
-
-        You should probably use :meth:`build_default_description` to achieve
-        this.
-        """
-        raise NotImplementedError()
-
     def render_tags_from_labels(
         self, record: dict[str, Any], labels: list[str]
     ) -> list[str]:
@@ -123,41 +115,6 @@ class Service(abc.ABC):
     def get_priority(self, value: Any) -> schema.Priority:
         """Map a service priority to a Taskwarrior one, or use default_priority."""
         return self.PRIORITY_MAP.get(value, self.config.default_priority)
-
-    def build_default_description(
-        self, title: str = "", url: str = "", number: str | int = "", cls: str = "issue"
-    ) -> str:
-        """Return a default description, respecting configuration options.
-
-        :param `title`: Short description of the task.
-        :param `url`: URL to the task on the service.
-        :param `number`: Number associated with the task on the service.
-        :param `cls`: The abbreviated type of task this is. Preferred options
-            are ('issue', 'pull_request', 'merge_request', 'todo', 'task',
-            'subtask').
-        """
-        cls_markup = {
-            "issue": "Is",
-            "pull_request": "PR",
-            "merge_request": "MR",
-            "todo": "",
-            "task": "",
-            "subtask": "Subtask #",
-        }
-        url_separator = " .. "
-        url = (
-            get_processed_url(self.main_config, url)
-            if self.main_config.inline_links
-            else ""
-        )
-        desc_len = self.main_config.description_length
-        return "(bw){}#{} - {}{}{}".format(
-            cls_markup.get(cls, cls.title()),
-            number,
-            title[:desc_len] if desc_len else title,
-            url_separator if url else "",
-            url,
-        )
 
     def build_annotations(
         self, annotations: Iterable[tuple[str, str]], url: str | None = None
@@ -204,6 +161,11 @@ class Service(abc.ABC):
         }
         for field, template in self.config.templates.items():
             value = Template(template).render(context)
+            if field == "description":
+                # The template replaces the formatted description as is.
+                task.description = task.description or Description()
+                task.description._override = value
+                continue
             try:
                 setattr(task, field, value)
             except ValidationError as e:
@@ -223,7 +185,8 @@ class Service(abc.ABC):
         :param `record`: Foreign record.
         """
         task = self.to_taskwarrior(record)
-        task.description = self.get_default_description(record)
+        if task.description is not None:
+            task.description._main_config = self.main_config
         self._apply_templates(task)
         return task
 

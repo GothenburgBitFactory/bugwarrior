@@ -7,6 +7,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -97,16 +98,15 @@ class TeamworkService(Service):
     def get_task_url(self, record: dict[str, Any]) -> str:
         return record["host"] + "/#/tasks/" + str(record["id"])
 
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["content"], url=self.get_task_url(record), number=record["id"]
-        )
-
     def to_taskwarrior(self, record: dict[str, Any]) -> TeamworkTask:
         modified = record.get("last-changed-on")
         is_open = str(record["status"]) in ["reopened", "new"]
 
+        description = Description(
+            title=record["content"], url=self.get_task_url(record), number=record["id"]
+        )
         return TeamworkTask(
+            description=description,
             project=record["project-name"],
             priority=self.get_priority(record.get("priority")),
             due=record.get("due-date"),

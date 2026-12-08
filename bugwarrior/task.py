@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 from bugwarrior.config.schema import Priority as ConfigPriority
+from bugwarrior.description import Description
 
 
 def coerce_datetime(value: str | datetime.datetime | None) -> datetime.datetime | None:
@@ -207,7 +208,7 @@ class Task(BaseModel):
         )
 
     annotations: list[str] = Field(default_factory=list)
-    description: String = None
+    description: Description | None = None
     due: Date = None
     end: Date = None
     entry: Date = None

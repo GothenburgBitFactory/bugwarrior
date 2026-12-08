@@ -5,6 +5,8 @@ import responses
 
 from bugwarrior.services.taiga import TaigaService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = TaigaService
 
 DUE = datetime(2026, 5, 18, tzinfo=UTC)
@@ -32,8 +34,9 @@ class TestTaigaIssue:
         ]
         record["url"] = "this is a url"
 
-        actual = service.to_taskwarrior(record).to_task_data()
+        actual = to_taskwarrior(service, record).to_task_data()
         expected = {
+            "description": "(bw)Is#40 - this is a title .. this is a url",
             "annotations": [],
             "priority": "M",
             "project": "awesome",

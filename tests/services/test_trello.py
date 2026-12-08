@@ -6,6 +6,7 @@ from bugwarrior.config.schema import MainSectionConfig
 from bugwarrior.services.trello import TrelloConfig, TrelloService
 
 from ..base import get_validated_service, validate
+from .base import to_taskwarrior
 
 SERVICE_CONFIG = {"service": "trello", "api_key": "XXXX", "token": "YYYY"}
 
@@ -54,12 +55,12 @@ class TestTrelloIssue:
         expected_desc = (
             "(bw)#42 - So long, and thanks for all the .. https://trello.com/c/AAaaBBbb"
         )
-        assert expected_desc == service.get_default_description(record)
+        assert expected_desc == to_taskwarrior(service, record).description.rendered
 
     def test_to_taskwarrior__project(self, service, record):
         """By default, the project is the board name"""
         expected_project = "Hyperspatial express route"
-        assert expected_project == service.to_taskwarrior(record).to_task_data().get(
+        assert expected_project == to_taskwarrior(service, record).to_task_data().get(
             "project", None
         )
 

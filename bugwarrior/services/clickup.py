@@ -8,6 +8,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, String, Task, Udas
 
@@ -111,7 +112,9 @@ class ClickupService(Service):
         else:
             project = None
 
+        description = Description(title=record["name"], url=record["url"])
         return ClickupTask(
+            description=description,
             project=project,
             priority=self.get_priority(record.get("priority")),
             due=self.parse_timestamp(record["due_date"]),
@@ -130,9 +133,6 @@ class ClickupService(Service):
                 name=record["name"],
             ),
         )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(title=record["name"], url=record["url"])
 
     @staticmethod
     def parse_timestamp(milliseconds_unix: str | None) -> datetime.datetime | None:

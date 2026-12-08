@@ -9,7 +9,7 @@ from bugwarrior.collect import CollectedIssue
 from bugwarrior.config import schema
 from bugwarrior.config.validation import Config
 
-from .base import DumbConfig, DumbTask, DumbUdas, register_services
+from .base import DumbConfig, DumbTask, DumbUdas, register_services, text_description
 
 
 class TestMergeAnnotations:
@@ -108,7 +108,7 @@ class TestSynchronize:
         assert tw.load_tasks() == {"completed": [], "pending": []}
 
         issue = DumbTask(
-            description="Blah blah blah. ☃",
+            description=text_description("Blah blah blah. ☃"),
             project="sample_project",
             priority="M",
             tags=["foo"],
@@ -143,7 +143,7 @@ class TestSynchronize:
             }
 
         # TEST CHANGED ISSUE.
-        issue.description = "Yada yada yada."
+        issue.description = text_description("Yada yada yada.")
 
         # Change static field
         issue.project = "other_project"

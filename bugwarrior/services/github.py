@@ -10,6 +10,7 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
@@ -433,7 +434,14 @@ class GithubService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GithubTask:
+        description = Description(
+            title=record["title"],
+            url=record["html_url"],
+            number=record["number"],
+            kind="PR" if record["record_type"] == "pull_request" else "Is",
+        )
         return GithubTask(
+            description=description,
             project=record["project"],
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -461,11 +469,3 @@ class GithubService(Service):
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         labels = [label["name"] for label in record.get("labels", [])]
         return self.get_tags_from_labels(record, labels)
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["title"],
-            url=record["html_url"],
-            number=record["number"],
-            cls=record["record_type"],
-        )

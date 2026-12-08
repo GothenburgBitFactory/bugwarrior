@@ -6,6 +6,7 @@ import responses
 from bugwarrior.services.github import GithubClient, GithubConfig, GithubService
 
 from ..base import validate
+from .base import to_taskwarrior
 
 IGNORABLE = {"user": {"login": "cibot"}, "body": "Ignore this comment."}
 
@@ -90,6 +91,7 @@ class TestGithubIssue:
     def test_to_taskwarrior(self, make_service, record, issue_record):
         service = make_service(import_labels_as_tags=True)
         expected_output = {
+            "description": "(bw)Is#10 - Hallo .. https://github.com/arbitrary_username/arbitrary_repo/pull/1",
             "project": issue_record["project"],
             "priority": service.config.default_priority,
             "annotations": [],
@@ -111,7 +113,7 @@ class TestGithubIssue:
             "githubnamespace": "arbitrary_username",
             "githubstate": "closed",
         }
-        actual_output = service.to_taskwarrior(issue_record).to_task_data()
+        actual_output = to_taskwarrior(service, issue_record).to_task_data()
 
         assert actual_output == expected_output
 

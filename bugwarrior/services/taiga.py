@@ -7,6 +7,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 from bugwarrior.urls import CACHE_REGION as cache
@@ -128,7 +129,11 @@ class TaigaService(Service):
         )
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TaigaTask:
+        description = Description(
+            title=record["subject"], url=record["url"], number=record["ref"]
+        )
         return TaigaTask(
+            description=description,
             project=record["project_slug"],
             annotations=record["annotations"],
             priority=self.config.default_priority,
@@ -141,11 +146,3 @@ class TaigaService(Service):
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return [x if isinstance(x, str) else x[0] for x in record["tags"]]
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["subject"],
-            url=record["url"],
-            number=record["ref"],
-            cls="issue",
-        )

@@ -10,6 +10,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
@@ -192,7 +193,14 @@ class PivotalTrackerService(Service):
         return ", ".join(list(map(operator.itemgetter("username"), user_list))) or None
 
     def to_taskwarrior(self, record: dict[str, Any]) -> PivotalTrackerTask:
+        description = Description(
+            title=record.get("name", ""),
+            url=record.get("url", ""),
+            number=int(record["id"]),
+            kind=record["story_type"].title() if "story_type" in record else "Is",
+        )
         return PivotalTrackerTask(
+            description=description,
             project=re.sub(r"[^a-zA-Z0-9]", "_", record["project_name"]).lower(),
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -219,11 +227,3 @@ class PivotalTrackerService(Service):
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         labels = [label["name"] for label in record.get("labels", [])]
         return self.get_tags_from_labels(record, labels)
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record.get("name", ""),
-            url=record.get("url", ""),
-            number=int(record["id"]),
-            cls=record.get("story_type", "issue"),
-        )

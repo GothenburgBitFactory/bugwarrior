@@ -15,3 +15,16 @@ def get_mock_service(
     main_config = schema.MainSectionConfig(**options["general"])
 
     return service_class(validated_config, main_config)
+
+
+def to_taskwarrior(service, record):
+    """Map a record with "to_taskwarrior", and give its description the config.
+
+    Service.get_task_for_record gives the description the general configuration
+    it needs to render. A test of "to_taskwarrior" skips that method, so this
+    helper does the same step.
+    """
+    task = service.to_taskwarrior(record)
+    if task.description is not None:
+        task.description._main_config = service.main_config
+    return task

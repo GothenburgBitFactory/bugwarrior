@@ -8,6 +8,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -153,7 +154,9 @@ class NextcloudDeckService(Service):
                             yield self.get_task_for_record(card)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> NextcloudDeckTask:
+        description = Description(title=record["title"])
         return NextcloudDeckTask(
+            description=description,
             project=record["board"]["title"].lower().replace(" ", "_"),
             priority=self.get_priority(record.get("priority")),
             annotations=record["annotations"],
@@ -182,6 +185,3 @@ class NextcloudDeckService(Service):
         return self.get_tags_from_labels(
             record, [label["title"] for label in record["labels"]]
         )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(title=record["title"])

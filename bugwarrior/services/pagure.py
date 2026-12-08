@@ -8,6 +8,7 @@ from pydantic import AliasChoices, Field, model_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
@@ -180,7 +181,14 @@ class PagureService(Service):
         else:
             priority = self.config.default_priority
 
+        description = Description(
+            title=record["title"],
+            url=record["html_url"],
+            number=record["id"],
+            kind="PR" if record["type"] == "pull_request" else "Is",
+        )
         return PagureTask(
+            description=description,
             project=record["project_name"],
             priority=priority,
             annotations=record.get("annotations", []),
@@ -199,11 +207,3 @@ class PagureService(Service):
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(record, record.get("tags", []))
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["title"],
-            url=record["html_url"],
-            number=record["id"],
-            cls=record["type"],
-        )

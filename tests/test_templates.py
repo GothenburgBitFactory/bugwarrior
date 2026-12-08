@@ -2,7 +2,7 @@ import pytest
 
 from bugwarrior.config.validation import TemplateError
 
-from .base import DumbService, DumbTask, DumbUdas
+from .base import DumbService, DumbTask, DumbUdas, text_description
 from .services.base import get_mock_service
 
 DEFAULT_DESCRIPTION = "Construct Library on Terminus"
@@ -13,6 +13,7 @@ def task():
     return DumbTask(
         project="end_of_empire",
         priority="H",
+        description=text_description(DEFAULT_DESCRIPTION),
         udas=DumbUdas(url="http://example.com", type="issue"),
     )
 
@@ -34,13 +35,10 @@ def synchronize(monkeypatch, task):
     """
     Return a callable mapping a record with the given templates applied.
 
-    The mapped task and the default description are fixed, so that each test
-    only sees what the templates changed.
+    The mapped task is fixed, so that each test only sees what the templates
+    changed.
     """
     monkeypatch.setattr(DumbService, "to_taskwarrior", lambda self, record: task)
-    monkeypatch.setattr(
-        DumbService, "get_default_description", lambda self, record: DEFAULT_DESCRIPTION
-    )
 
     def run(templates=None, add_tags=None):
         overrides = {

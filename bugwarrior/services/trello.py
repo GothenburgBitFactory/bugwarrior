@@ -14,6 +14,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -149,22 +150,20 @@ class TrelloService(Service):
         url = "https://api.trello.com" + url
         return Client.json_response(requests.get(url, params=params))
 
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        """Return the old-style verbose description from bugwarrior."""
-        return self.build_default_description(
-            title=record["name"],
-            url=record["shortUrl"],
-            number=record["idShort"],
-            cls="task",
-        )
-
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(
             record, [label["name"] for label in record["labels"]]
         )
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TrelloTask:
+        description = Description(
+            title=record["name"],
+            url=record["shortUrl"],
+            number=record["idShort"],
+            kind="",
+        )
         return TrelloTask(
+            description=description,
             project=record["boardname"],
             due=record["due"],
             priority=self.config.default_priority,

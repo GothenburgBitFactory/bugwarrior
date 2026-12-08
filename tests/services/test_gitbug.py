@@ -5,6 +5,8 @@ import pytest
 
 from bugwarrior.services.gitbug import GitBugClient, GitBugConfig, GitBugService
 
+from .base import to_taskwarrior
+
 
 @pytest.fixture
 def record():
@@ -41,6 +43,7 @@ class TestGitBugIssue:
 
     def test_to_taskwarrior(self, service, record):
         expected = {
+            "description": "(bw)Bug# - Some Issue",
             "annotations": [],
             "entry": datetime(
                 2022, 5, 5, 23, 6, 52, tzinfo=timezone(timedelta(seconds=-14400))
@@ -53,7 +56,7 @@ class TestGitBugIssue:
             "project": "unspecified",
             "tags": [],
         }
-        actual = service.to_taskwarrior(record).to_task_data()
+        actual = to_taskwarrior(service, record).to_task_data()
 
         assert actual == expected
 

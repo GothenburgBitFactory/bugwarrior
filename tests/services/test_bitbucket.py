@@ -3,6 +3,8 @@ import responses
 
 from bugwarrior.services.bitbucket import BitbucketService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = BitbucketService
 
 SERVICE_CONFIG = {
@@ -37,6 +39,7 @@ class TestBitbucketIssue:
 
     def test_to_taskwarrior(self, service, record):
         expected_output = {
+            "description": "(bw)Is#100 - Some Title .. http://hello-there.com/",
             "project": record["project"],
             "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": record["annotations"],
@@ -44,7 +47,7 @@ class TestBitbucketIssue:
             "bitbucketid": record["id"],
             "bitbuckettitle": record["title"],
         }
-        actual_output = service.to_taskwarrior(record).to_task_data()
+        actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 

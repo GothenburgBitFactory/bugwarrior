@@ -5,6 +5,8 @@ import responses
 
 from bugwarrior.services.gerrit import GerritService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = GerritService
 
 SERVICE_CONFIG = {
@@ -67,8 +69,9 @@ class TestGerritIssue:
             return make_service()
 
     def test_to_taskwarrior(self, service, record, computed):
-        actual = service.to_taskwarrior(record | computed).to_task_data()
+        actual = to_taskwarrior(service, record | computed).to_task_data()
         expected = {
+            "description": "(bw)PR#1 - this is a title .. https://one.com/#/c/1/",
             "annotations": [],
             "priority": "M",
             "project": "nova",

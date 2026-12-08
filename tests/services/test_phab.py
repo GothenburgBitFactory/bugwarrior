@@ -2,6 +2,8 @@ import pytest
 
 from bugwarrior.services.phab import PhabricatorService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = PhabricatorService
 
 SERVICE_CONFIG = {"service": "phabricator", "host": "https://phabricator.example.com"}
@@ -24,6 +26,7 @@ class TestPhabricatorIssue:
         service.import_labels_as_tags = True
 
         expected_output = {
+            "description": "(bw)Is#3 - A phine phabricator issue .. https://phabricator.example.com/arbitrary_username/project/issues/3",
             "phabricatorurl": record["uri"],
             "phabricatortype": record["type"],
             "phabricatortitle": record["title"],
@@ -32,7 +35,7 @@ class TestPhabricatorIssue:
             "priority": "M",
             "annotations": [],
         }
-        actual_output = service.to_taskwarrior(record).to_task_data()
+        actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 

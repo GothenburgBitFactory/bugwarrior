@@ -14,6 +14,8 @@ from todoist_api_python.models import (
 
 from bugwarrior.services.todoist import TodoistClient, TodoistService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = TodoistService
 
 SERVICE_CONFIG = {"service": "todoist", "token": "TESTTOKEN"}
@@ -114,6 +116,7 @@ class TestTodoistIssue:
 
     def test_to_taskwarrior(self, service, record, computed):
         expected = {
+            "description": "(bw)#1111111111111111 - TESTTASK .. https://app.todoist.com/app/task/testtask-1111111111111111",
             "annotations": [],
             "due": datetime(year=2025, month=7, day=1),
             "entry": datetime(year=2025, month=7, day=1, hour=4, minute=30, second=0),
@@ -135,7 +138,7 @@ class TestTodoistIssue:
             "todoistparentid": None,
         }
 
-        actual = service.to_taskwarrior(record | computed).to_task_data()
+        actual = to_taskwarrior(service, record | computed).to_task_data()
 
         assert actual == expected
 
@@ -143,22 +146,22 @@ class TestTodoistIssue:
         # Test lables when `import_labels_as_tags` is enabled
         overrides = {"import_labels_as_tags": "True"}
         service = make_service(**overrides)
-        actual = service.to_taskwarrior(record | computed).to_task_data()
+        actual = to_taskwarrior(service, record | computed).to_task_data()
         assert actual.get("tags") == ["TESTLABEL"]
 
     def test_to_taskwarrior_task_with_low_priority(self, service, record, computed):
         # Test with priority set to lowest (1 in the API, which is P4 on the Todoist UI)
         record["priority"] = 1
-        actual = service.to_taskwarrior(record | computed).to_task_data()
+        actual = to_taskwarrior(service, record | computed).to_task_data()
         assert actual.get("priority") is None
 
     def test_to_taskwarrior_subtask(self, service, record, computed):
         # subtasks have a parent id
         record["parent_id"] = "1212121212121212"
-        actual = service.to_taskwarrior(record | computed).to_task_data()
+        actual = to_taskwarrior(service, record | computed).to_task_data()
         assert actual.get("todoistparentid") == "1212121212121212"
         assert (
-            service.get_default_description(record | computed)
+            to_taskwarrior(service, record | computed).description.rendered
             == "(bw)Subtask ##1111111111111111"
             " - TESTTASK .."
             " https://app.todoist.com/app/task/testtask-1111111111111111"

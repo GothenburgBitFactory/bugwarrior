@@ -10,6 +10,7 @@ import pytest
 from bugwarrior.services import gmail
 
 from ..base import get_validated_service
+from .base import to_taskwarrior
 
 
 @pytest.fixture
@@ -139,6 +140,7 @@ class TestGmailIssue:
     def test_to_taskwarrior(self, service, record):
         record.update(gmail.thread_extras(record, service.get_labels()))
         expected = {
+            "description": "(bw)Is#1234 - Regarding Bugwarrior .. https://mail.google.com/mail/u/0/#all/1234",
             "annotations": [],
             "entry": datetime(2019, 1, 5, 21, 7, 47, tzinfo=UTC),
             "gmailthreadid": "1234",
@@ -153,7 +155,7 @@ class TestGmailIssue:
             "gmaillastsenderaddr": "foobar@example.com",
         }
 
-        taskwarrior = service.to_taskwarrior(record).to_task_data()
+        taskwarrior = to_taskwarrior(service, record).to_task_data()
         taskwarrior["tags"] = set(taskwarrior["tags"])
 
         assert taskwarrior == expected

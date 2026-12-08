@@ -5,6 +5,8 @@ import responses
 
 from bugwarrior.services.pagure import PagureService
 
+from .base import to_taskwarrior
+
 SERVICE_CLASS = PagureService
 
 SERVICE_CONFIG = {"service": "pagure", "base_url": "https://pagure.io", "repo": "repo"}
@@ -29,6 +31,7 @@ def record():
 class TestPagureIssue:
     def test_to_taskwarrior(self, service, record):
         expected = {
+            "description": "(bw)Is#1 - Hello World .. https://pagure.io/repo/issue/1",
             "annotations": [],
             "priority": "M",
             "project": "repo",
@@ -40,7 +43,7 @@ class TestPagureIssue:
             "pagureid": 1,
             "paguredatecreated": datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC),
         }
-        assert service.to_taskwarrior(record).to_task_data() == expected
+        assert to_taskwarrior(service, record).to_task_data() == expected
 
     @responses.activate
     def test_issues(self, service):

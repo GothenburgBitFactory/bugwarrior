@@ -4,11 +4,14 @@ from pathlib import Path
 import re
 import unittest.mock
 
+from pydantic import ValidationError
+from pydantic_core import PydanticSerializationError
 import pytest
 
 from bugwarrior import services
+from bugwarrior.description import Description
 
-from .base import DumbService, make_service
+from .base import DumbService, DumbTask, DumbUdas, make_service
 from .services.base import get_mock_service
 
 LONG_MESSAGE = """\
@@ -40,10 +43,7 @@ def check_architecture(
 
 class TestService:
     def test_architecture(self):
-        check_architecture(
-            services.Service,
-            allowed_references={"to_taskwarrior": 2, "get_default_description": 2},
-        )
+        check_architecture(services.Service, allowed_references={"to_taskwarrior": 2})
 
     def test_build_annotations_default(self):
         service = get_mock_service(DumbService)
@@ -95,23 +95,45 @@ class TestService:
 
 
 class TestDefaultDescription:
-    def test_build_default_description_default(self):
+    def test_description_default(self):
         service = make_service()
 
-        description = service.build_default_description(LONG_MESSAGE)
-        assert description == "(bw)Is# - Some message that is over 100 chara"
+        task = service.get_task_for_record({"title": LONG_MESSAGE})
+        assert (
+            task.description.rendered == "(bw)Is# - Some message that is over 100 chara"
+        )
 
-    def test_build_default_description_limited(self):
+    def test_description_limited(self):
         service = make_service(general_overrides={"description_length": "20"})
 
-        description = service.build_default_description(LONG_MESSAGE)
-        assert description == "(bw)Is# - Some message that is"
+        task = service.get_task_for_record({"title": LONG_MESSAGE})
+        assert task.description.rendered == "(bw)Is# - Some message that is"
 
-    def test_build_default_description_limitless(self):
+    def test_description_limitless(self):
         service = make_service(general_overrides={"description_length": None})
 
-        description = service.build_default_description(LONG_MESSAGE)
-        assert description == f"(bw)Is# - {LONG_MESSAGE}"
+        task = service.get_task_for_record({"title": LONG_MESSAGE})
+        assert task.description.rendered == f"(bw)Is# - {LONG_MESSAGE}"
+
+    def test_description_is_dumped_as_text(self):
+        service = make_service()
+
+        task = service.get_task_for_record({"title": "Fix it", "number": 7})
+        assert task.to_task_data()["description"] == "(bw)Is#7 - Fix it"
+
+    def test_description_needs_the_configuration(self):
+        with pytest.raises(PydanticSerializationError, match="general configuration"):
+            DumbTask(
+                description=Description(title="Fix it"),
+                udas=DumbUdas(url="https://example.com", type="issue"),
+            ).to_task_data()
+
+    def test_description_rejects_text(self):
+        with pytest.raises(ValidationError):
+            DumbTask(
+                description="(bw)Is# - Fix it",
+                udas=DumbUdas(url="https://example.com", type="issue"),
+            )
 
     def test_get_tags_from_labels_normalization(self):
         service = make_service(config_overrides={"import_labels_as_tags": True})

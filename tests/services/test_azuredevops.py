@@ -6,7 +6,7 @@ import pytest
 from bugwarrior.services.azuredevops import AzureDevopsService, striphtml
 
 from ..base import validate
-from .base import get_mock_service
+from .base import get_mock_service, to_taskwarrior
 
 SERVICE_CONFIG = {
     "service": "azuredevops",
@@ -177,6 +177,7 @@ class TestAzureDevopsService:
         record["namespace"] = "test_organization\\test_project"
 
         expected = {
+            "description": "(bw)Impediment#1 - Example Title .. https://dev.azure.com/test_organization/c2957126-cdef-4f9a-bcc8-09323d1b7095/_workitems/edit/1",
             "adotitle": record["fields"]["System.Title"],
             "adodescription": striphtml(record["fields"]["System.Description"]),
             "adoid": record["id"],
@@ -194,7 +195,7 @@ class TestAzureDevopsService:
             "adoremainingwork": None,
             "adoparent": None,
         }
-        actual_output = service.to_taskwarrior(record).to_task_data()
+        actual_output = to_taskwarrior(service, record).to_task_data()
         assert actual_output == expected
 
     def test_issues(self, service):

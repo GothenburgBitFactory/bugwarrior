@@ -7,7 +7,7 @@ import pytest
 from bugwarrior.services.bz import BugzillaService
 
 from ..base import validate
-from .base import get_mock_service
+from .base import get_mock_service, to_taskwarrior
 
 SERVICE_CONFIG = {
     "service": "bugzilla",
@@ -113,6 +113,7 @@ class TestBugzillaService:
         record["annotations"] = ["Two"]
 
         expected_output = {
+            "description": "(bw)Is#1234567 - This is the issue summary .. http://path/to/issue/",
             "project": record["component"],
             "priority": service.PRIORITY_MAP[record["priority"]],
             "annotations": record["annotations"],
@@ -125,7 +126,7 @@ class TestBugzillaService:
             "bugzillaneedinfo": None,
             "bugzillaassignedon": None,
         }
-        actual_output = service.to_taskwarrior(record).to_task_data()
+        actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 

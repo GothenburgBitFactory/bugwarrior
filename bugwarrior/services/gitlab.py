@@ -10,6 +10,7 @@ import requests
 import urllib3
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
@@ -398,6 +399,10 @@ class GitlabTask(Task):
     udas: GitlabUdas
 
 
+# Description label of each record type.
+KIND_MAP: dict[str, str] = {"issue": "Is", "merge_request": "MR", "todo": ""}
+
+
 class GitlabService(Service):
     API_VERSION = 2.0
     TASK_SCHEMA = GitlabTask
@@ -651,7 +656,7 @@ class GitlabService(Service):
         number = record["id"] if record["record_type"] == "todo" else record["iid"]
         priority = self.get_type_priority(record["record_type"])
         title = self.get_title(record)
-        description = (
+        body = (
             record["body"]
             if record["record_type"] == "todo"
             else record["truncated_description"]
@@ -663,7 +668,14 @@ class GitlabService(Service):
             elif milestone:
                 duedate = milestone["due_date"]
 
+        description = Description(
+            title=title,
+            url=record["issue_url"],
+            number=record.get("iid", ""),
+            kind=KIND_MAP[record["record_type"]],
+        )
         return GitlabTask(
+            description=description,
             project=record["project_name"],
             priority=priority,
             annotations=record.get("annotations", []),
@@ -675,7 +687,7 @@ class GitlabService(Service):
                 repo=record["project_name"],
                 type=record["record_type"],
                 title=title,
-                description=description,
+                description=body,
                 milestone=(milestone or {}).get("title"),
                 number=str(number),
                 createdon=created,
@@ -701,11 +713,3 @@ class GitlabService(Service):
 
     def get_tags(self, record: dict[str, Any]) -> list[str]:
         return self.get_tags_from_labels(record, record.get("labels", []))
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=self.get_title(record),
-            url=record["issue_url"],
-            number=record.get("iid", ""),
-            cls=record["record_type"],
-        )

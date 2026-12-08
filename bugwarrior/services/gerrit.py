@@ -9,6 +9,7 @@ import requests
 import requests.auth
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -122,7 +123,14 @@ class GerritService(Service):
         return self.build_annotations(entries, self.build_url(change))
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GerritTask:
+        description = Description(
+            title=record["subject"],
+            url=record["url"],
+            number=record["_number"],
+            kind="PR",
+        )
         return GerritTask(
+            description=description,
             project=record["project"],
             annotations=record["annotations"],
             priority=self.config.default_priority,
@@ -136,12 +144,4 @@ class GerritService(Service):
                 status=record.get("status", ""),
                 wip=record.get("work_in_progress", 0),
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["subject"],
-            url=record["url"],
-            number=record["_number"],
-            cls="pull_request",
         )

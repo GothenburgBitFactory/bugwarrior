@@ -10,6 +10,7 @@ from pydantic import BeforeValidator, Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -130,6 +131,10 @@ class AzureDevopsTask(Task):
     udas: AzureDevopsUdas
 
 
+# Description label of a work item type. Other types use their own name.
+KIND_MAP: dict[str, str] = {"issue": "Is", "task": ""}
+
+
 class AzureDevopsService(Service):
     API_VERSION = 2.0
     TASK_SCHEMA = AzureDevopsTask
@@ -208,7 +213,15 @@ class AzureDevopsService(Service):
 
     def to_taskwarrior(self, record: dict[str, Any]) -> AzureDevopsTask:
         fields = record["fields"]
+        work_item_type = fields["System.WorkItemType"]
+        description = Description(
+            title=record["fields"]["System.Title"],
+            url=record["_links"]["html"]["href"],
+            number=record["id"],
+            kind=KIND_MAP.get(work_item_type.lower(), work_item_type.title()),
+        )
         return AzureDevopsTask(
+            description=description,
             project=record["project"],
             priority=self.get_priority(
                 record["fields"].get("Microsoft.VSTS.Common.Priority")
@@ -229,12 +242,4 @@ class AzureDevopsService(Service):
                 parent=record.get("ParentTitle"),
                 namespace=record["namespace"],
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["fields"]["System.Title"],
-            url=record["_links"]["html"]["href"],
-            number=record["id"],
-            cls=record["fields"]["System.WorkItemType"].lower(),
         )

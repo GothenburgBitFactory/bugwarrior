@@ -6,6 +6,7 @@ import pytest
 from bugwarrior.services.deck import NextcloudDeckClient
 
 from ..base import get_validated_service
+from .base import to_taskwarrior
 
 
 @pytest.fixture
@@ -115,6 +116,7 @@ class TestDeckIssue:
         record["annotations"] = ["@Lena - testcomment"]
 
         expected = {
+            "description": "(bw)Is# - check that nextcloud deck integration works",
             "annotations": ["@Lena - testcomment"],
             "entry": datetime(2022, 8, 17, 20, 16, 22, tzinfo=UTC),
             "due": datetime(2022, 11, 20, 23, 0, tzinfo=UTC),
@@ -132,7 +134,7 @@ class TestDeckIssue:
             "project": "testboard",
             "tags": ["Later"],
         }
-        actual = service.to_taskwarrior(record).to_task_data()
+        actual = to_taskwarrior(service, record).to_task_data()
 
         assert actual == expected
 

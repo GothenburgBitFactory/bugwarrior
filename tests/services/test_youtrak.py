@@ -4,6 +4,7 @@ import responses
 from bugwarrior.services.youtrack import YoutrackService
 
 from ..base import validate
+from .base import to_taskwarrior
 
 SERVICE_CLASS = YoutrackService
 
@@ -76,6 +77,7 @@ class TestYoutrackIssue:
         service.import_tags = True
 
         expected_output = {
+            "description": "(bw)Is#TEST-1 - Hello World .. https://youtrack.example.com:443/issue/TEST-1",
             "project": "TEST",
             "priority": service.config.default_priority,
             "tags": ["bug", "new_feature"],
@@ -85,7 +87,7 @@ class TestYoutrackIssue:
             "youtrackproject": "TEST",
             "youtracknumber": "1",
         }
-        actual_output = service.to_taskwarrior(record).to_task_data()
+        actual_output = to_taskwarrior(service, record).to_task_data()
 
         assert actual_output == expected_output
 

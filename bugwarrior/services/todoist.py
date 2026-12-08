@@ -10,6 +10,7 @@ from todoist_api_python.api import TodoistAPI
 from todoist_api_python.models import Task as ApiTask
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, String, Task, Udas
 
@@ -206,7 +207,14 @@ class TodoistService(Service):
             else None
         )
 
+        description = Description(
+            title=self._unescape_content(record["content"]),
+            url=record["url"],
+            number=record["id"],
+            kind="Subtask #" if record["parent_id"] else "",
+        )
         return TodoistTask(
+            description=description,
             project=record["project"],
             priority=self.get_priority(record.get("priority")),
             annotations=record.get("annotations", []),
@@ -233,12 +241,3 @@ class TodoistService(Service):
                 parentid=record["parent_id"],
             ),
         )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        description = self.build_default_description(
-            title=self._unescape_content(record["content"]),
-            url=record["url"],
-            number=record["id"],
-            cls="subtask" if record["parent_id"] else "task",
-        )
-        return description

@@ -9,6 +9,7 @@ from pydantic import Field, field_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Duration, Numeric, String, Task, Udas
 
@@ -160,7 +161,11 @@ class RedMineService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> RedMineTask:
+        description = Description(
+            title=record["subject"], url=self.get_issue_url(record), number=record["id"]
+        )
         return RedMineTask(
+            description=description,
             project=self.get_project_name(record["project"]["name"]),
             annotations=[],
             priority=self.get_priority(record.get("priority", {}).get("name")),
@@ -195,11 +200,3 @@ class RedMineService(Service):
         # to get the list of projects, and then a look up between the
         # project ID contained in record and the list of projects.
         return re.sub(r"[^a-zA-Z0-9]", "", name).lower()
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["subject"],
-            url=self.get_issue_url(record),
-            number=record["id"],
-            cls="issue",
-        )

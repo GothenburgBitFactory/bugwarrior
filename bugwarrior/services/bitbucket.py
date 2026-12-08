@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -235,16 +236,15 @@ class BitbucketService(Service):
                 yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BitbucketTask:
+        description = Description(
+            title=record["title"], url=record["url"], number=record["id"]
+        )
         return BitbucketTask(
+            description=description,
             project=record["project"],
             priority=self.get_priority(record.get("priority")),
             annotations=record["annotations"],
             udas=BitbucketUdas(
                 title=record["title"], url=record["url"], id=record["id"]
             ),
-        )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=record["title"], url=record["url"], number=record["id"], cls="issue"
         )

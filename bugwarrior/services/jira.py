@@ -13,6 +13,7 @@ from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 from requests.cookies import RequestsCookieJar
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
@@ -291,7 +292,13 @@ class JiraService(Service):
             yield self.get_task_for_record(case.raw)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> JiraTask:
+        description = Description(
+            title=self.get_summary(record),
+            url=self.get_url(record),
+            number=self.get_number(record),
+        )
         return JiraTask(
+            description=description,
             project=self.get_project(record),
             priority=self.get_priority(self.get_priority_name(record)),
             annotations=self.get_annotations(record),
@@ -398,14 +405,6 @@ class JiraService(Service):
             value = str(value)
         # priority.name format: "1 - Critical"
         return value.strip().split()[-1]
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(
-            title=self.get_summary(record),
-            url=self.get_url(record),
-            number=self.get_number(record),
-            cls="issue",
-        )
 
     def get_fix_version(self, record: dict[str, Any]) -> str | None:
         try:

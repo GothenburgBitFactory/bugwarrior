@@ -8,9 +8,21 @@ from bugwarrior import config, services
 from bugwarrior.collect import get_service_instances
 from bugwarrior.config import validation
 from bugwarrior.config.load import format_config
+from bugwarrior.description import Description
 from bugwarrior.task import String, Task, Udas
 
 from .services.base import get_mock_service
+
+
+def text_description(text: str) -> Description:
+    """Return a description that renders as the given text.
+
+    A test which builds a task by hand uses it to skip the formatting, the way
+    a description_template does.
+    """
+    description = Description()
+    description._override = text
+    return description
 
 
 class DumbConfig(config.ServiceConfig):
@@ -43,7 +55,13 @@ class DumbService(services.Service):
 
     def to_taskwarrior(self, record):
         udas_model = self.TASK_SCHEMA.get_udas_model()
+        description = Description(
+            title=record.get("title", ""),
+            url=record.get("url", ""),
+            number=record.get("number", ""),
+        )
         return self.TASK_SCHEMA(
+            description=description,
             project=record.get("project"),
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -51,13 +69,6 @@ class DumbService(services.Service):
             udas=udas_model.model_validate(
                 {"url": record.get("url", ""), "type": record.get("type", "issue")}
             ),
-        )
-
-    def get_default_description(self, record):
-        return self.build_default_description(
-            title=record.get("title", ""),
-            url=record.get("url", ""),
-            number=record.get("number", ""),
         )
 
 

@@ -10,6 +10,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import String, Task, Udas
 
@@ -151,7 +152,9 @@ class GitBugService(Service):
             yield self.get_task_for_record(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GitBugTask:
+        description = Description(title=record["title"], kind="Bug")
         return GitBugTask(
+            description=description,
             project=self.config.target,
             priority=self.config.default_priority,
             annotations=record.get("annotations", []),
@@ -169,6 +172,3 @@ class GitBugService(Service):
         return self.get_tags_from_labels(
             record, [label["name"] for label in record["labels"]]
         )
-
-    def get_default_description(self, record: dict[str, Any]) -> str:
-        return self.build_default_description(title=record["title"], cls="bug")

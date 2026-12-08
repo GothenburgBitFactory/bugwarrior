@@ -17,6 +17,11 @@ warning, release notes, or semantic version bumping.
                      validate_unique_key,coerce_datetime
    :member-order: bysource
 
+.. automodule:: bugwarrior.description
+   :members:
+   :exclude-members: __init__,model_config,serialize
+   :member-order: bysource
+
 .. automodule:: bugwarrior.config
    :members:
    :exclude-members: __init__,compute_templates,model_config
@@ -52,3 +57,7 @@ v2.0
   ``Service.get_issue_for_record``. A service now maps each record itself in
   ``Service.to_taskwarrior(record)``, which returns a ``Task``. The helpers of
   ``Issue`` moved to ``Service``.
+- ``Task.description`` is a ``bugwarrior.description.Description``, built from
+  the title, url, number and kind of the task. Bugwarrior formats it with the
+  general configuration. A ``Task`` does not accept a plain string. Removed
+  ``Service.get_default_description`` and ``Service.build_default_description``.

@@ -6,6 +6,7 @@ import responses
 from bugwarrior.services.gitlab import GitlabClient, GitlabService
 
 from ..base import get_validated_service, validate
+from .base import to_taskwarrior
 
 CREATED = (datetime.now(UTC) - timedelta(hours=1)).replace(microsecond=0)
 UPDATED = datetime.now(UTC).replace(microsecond=0)
@@ -659,6 +660,7 @@ class TestGitlabIssue:
     def test_to_taskwarrior(self, service, issue, issue_record):
 
         expected_output = {
+            "description": "(bw)Is#3 - Add user settings .. https://my-git.org/arbitrary_username/project/issues/3",
             "project": issue_record["project_name"],
             "priority": service.config.default_priority,
             "annotations": [],
@@ -684,7 +686,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = service.to_taskwarrior(issue_record).to_task_data()
+        actual_output = to_taskwarrior(service, issue_record).to_task_data()
 
         assert actual_output == expected_output
 
@@ -692,6 +694,7 @@ class TestGitlabIssue:
         overrides = {"default_issue_priority": "L"}
         service = make_service(**overrides)
         expected_output = {
+            "description": "(bw)Is#3 - Add user settings .. https://my-git.org/arbitrary_username/project/issues/3",
             "project": issue_record["project_name"],
             "priority": "L",
             "annotations": [],
@@ -717,7 +720,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = service.to_taskwarrior(issue_record).to_task_data()
+        actual_output = to_taskwarrior(service, issue_record).to_task_data()
 
         assert actual_output == expected_output
 
@@ -726,6 +729,7 @@ class TestGitlabIssue:
         service = make_service(**overrides)
         service.import_labels_as_tags = True
         expected_output = {
+            "description": "(bw)# - Todo from John Smith for project .. https://my-git.org/arbitrary_username/project/issues/3",
             "project": todo_record["project_name"],
             "priority": overrides["default_todo_priority"],
             "annotations": [],
@@ -753,7 +757,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": None,  # Currently not parsed for ToDos
         }
-        actual_output = service.to_taskwarrior(todo_record).to_task_data()
+        actual_output = to_taskwarrior(service, todo_record).to_task_data()
 
         assert actual_output == expected_output
 
@@ -761,6 +765,7 @@ class TestGitlabIssue:
         overrides = {"default_mr_priority": "", "import_labels_as_tags": True}
         service = make_service(**overrides)
         expected_output = {
+            "description": "(bw)MR#3 - Add user settings .. https://my-git.org/arbitrary_username/project/merge_requests/3",
             "project": mr_record["project_name"],
             # A blank configured priority means *no* priority.
             "priority": None,
@@ -787,7 +792,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = service.to_taskwarrior(mr_record).to_task_data()
+        actual_output = to_taskwarrior(service, mr_record).to_task_data()
 
         assert actual_output == expected_output
 
@@ -795,6 +800,7 @@ class TestGitlabIssue:
         issue_record["work_in_progress"] = False
 
         expected_output = {
+            "description": "(bw)Is#3 - Add user settings .. https://my-git.org/arbitrary_username/project/issues/3",
             "project": issue_record["project_name"],
             "priority": service.config.default_priority,
             "annotations": [],
@@ -820,7 +826,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = service.to_taskwarrior(issue_record).to_task_data()
+        actual_output = to_taskwarrior(service, issue_record).to_task_data()
 
         assert actual_output == expected_output
 
