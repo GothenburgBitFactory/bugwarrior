@@ -59,7 +59,7 @@ def yields_one(target_specific_url=False):
         if target_specific_url:
             record["url"] = f"https://example.com/{self.config.target}"
 
-        yield self.get_task_for_record(record)
+        yield self.to_taskwarrior(record)
 
     return issues
 

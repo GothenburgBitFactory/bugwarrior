@@ -188,7 +188,7 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
                   ) for comment in comments['nodes'])
                   issue['annotations'] = Annotations(comments=annotations)
 
-              yield self.get_task_for_record(issue)
+              yield self.to_taskwarrior(issue)
 
       def to_taskwarrior(self, record):
           return GitBugTask(
@@ -210,13 +210,13 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
           return self.get_tags_from_labels(
               record, [label['name'] for label in record['labels']])
 
-Here we see three required class attributes and two required methods.
+Here we see three required class attributes and one required method.
 
 The ``API_VERSION`` is set to the latest, while ``TASK_SCHEMA`` and ``CONFIG_SCHEMA`` point to our previously defined classes.
 
-The ``issues`` method is a generator which passes each record fetched from the service to ``get_task_for_record``, which maps it to a task. Bugwarrior then formats the task and applies the user's templates. If the service needs data that the API does not return in the record, such as annotations fetched separately, ``issues`` adds it to the record first.
+The ``issues`` method is a generator which yields a task for each record fetched from the service. Bugwarrior then formats each task and applies the user's templates. If the service needs data that the API does not return in the record, such as annotations fetched separately, ``issues`` adds it to the record first.
 
-The ``to_taskwarrior`` method must return an instance of your ``Task`` subclass, populated from the record. Date fields accept the service's raw date strings, which are parsed and given a timezone for you. This mapping provides a consistent API across services, which enables bugwarrior to synchronize arbitrary tasks without knowing anything about the service they come from.
+Here ``issues`` passes each record to ``to_taskwarrior``, a method of the service which returns an instance of your ``Task`` subclass, populated from the record. The name is a convention: bugwarrior never calls this method itself. Date fields accept the service's raw date strings, which are parsed and given a timezone for you. This mapping provides a consistent API across services, which enables bugwarrior to synchronize arbitrary tasks without knowing anything about the service they come from.
 
 The ``description`` of the task is a ``Description``. Bugwarrior formats it with the user's general configuration, such as ``description_length``. It takes the following keyword arguments, all optional:
 

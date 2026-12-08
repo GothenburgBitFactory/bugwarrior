@@ -170,7 +170,7 @@ class TodoistService(Service):
                 else None
             )
             issue["annotations"] = self.annotations(user_index, issue)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     # replace characters that cause escaping issues like [] and "
     # this is a workaround for https://github.com/ralphbean/taskw/issues/172

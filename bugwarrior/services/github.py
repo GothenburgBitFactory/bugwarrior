@@ -432,7 +432,7 @@ class GithubService(Service):
             )
             issue["annotations"] = self.annotations(tag, issue)
             issue["truncated_body"] = self.body(issue)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GithubTask:
         description = Description(

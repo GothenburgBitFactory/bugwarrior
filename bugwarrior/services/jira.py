@@ -293,7 +293,7 @@ class JiraService(Service):
             if self.config.version > 4:
                 url = self.config.base_uri + "/browse/" + case.raw["key"]
                 case.raw["annotations"] = self.annotations(case, url)
-            yield self.get_task_for_record(case.raw)
+            yield self.to_taskwarrior(case.raw)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> JiraTask:
         description = Description(

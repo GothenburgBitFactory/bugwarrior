@@ -69,7 +69,7 @@ class TrelloService(Service):
                     card["boardname"] = board["name"]
                     card["listname"] = lst["name"]
                     card["annotations"] = self.annotations(card)
-                    yield self.get_task_for_record(card)
+                    yield self.to_taskwarrior(card)
 
     def annotations(self, card_json: dict[str, Any]) -> Annotations:
         """A wrapper around get_comments that build the taskwarrior

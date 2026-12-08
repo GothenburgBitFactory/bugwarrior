@@ -61,7 +61,7 @@ def issue_record(record):
 class TestGithubIssue:
     def test_draft(self, service, record, issue_record):
         issue_record["draft"] = True
-        task = service.get_task_for_record(issue_record)
+        task = service.to_taskwarrior(issue_record)
 
         expected = {
             "annotations": [],

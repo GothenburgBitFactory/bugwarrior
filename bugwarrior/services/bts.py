@@ -154,7 +154,7 @@ class BTSService(Service):
 
         for issue in issues:
             issue["annotations"] = self.annotations(issue)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BTSTask:
         description = Description(

@@ -181,7 +181,7 @@ class GmailService(Service):
         for thread in self.get_threads():
             thread.update(thread_extras(thread, labels))
             thread["annotations"] = self.annotations(thread)
-            yield self.get_task_for_record(thread)
+            yield self.to_taskwarrior(thread)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GmailTask:
         description = Description(

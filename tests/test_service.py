@@ -40,7 +40,7 @@ def check_architecture(
 
 class TestService:
     def test_architecture(self):
-        check_architecture(services.Service, allowed_references={"to_taskwarrior": 2})
+        check_architecture(services.Service)
 
     def test_api_incompatibility_error(self):
         with (

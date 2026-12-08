@@ -150,7 +150,7 @@ class GitBugService(Service):
                 )
                 issue["annotations"] = Annotations(comments=annotations)
 
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GitBugTask:
         description = Description(title=record["title"], kind="Bug")

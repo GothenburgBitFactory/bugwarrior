@@ -100,4 +100,4 @@ class TestPagureIssue:
         service = make_service(import_tags=True, tag_template="pg_{{label}}")
 
         assert service.config.templates == {}
-        assert service.get_task_for_record(record).tags == ["pg_Bug", "pg_Needs_Work"]
+        assert service.to_taskwarrior(record).tags == ["pg_Bug", "pg_Needs_Work"]

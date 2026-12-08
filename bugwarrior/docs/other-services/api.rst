@@ -47,10 +47,8 @@ v2.0
 - A date field accepts the service's raw string and parses it, adding UTC when
   the string carries no timezone.
 - Added ``Service.TASK_SCHEMA``, naming the ``Task`` subclass a service maps to.
-- Added ``Service.get_task_for_record(record)``, which maps a record to a
-  ``Task``. Bugwarrior applies the user's templates to each task that
-  ``Service.issues()`` yields. ``Service.issues()`` now yields
-  those tasks rather than ``Issue`` objects.
+- ``Service.issues()`` yields ``Task`` objects rather than ``Issue`` objects.
+  Bugwarrior formats each task and applies the user's templates.
 - Removed the type parameter from ``Service``. Subclasses declare
   ``class MyService(Service)`` rather than ``class MyService(Service[MyIssue])``.
 - Removed ``Service.get_keyring_service(config)``. Service configurations should
@@ -60,9 +58,8 @@ v2.0
 - Added ``Service.render_tags_from_labels(record, labels)`` for rendering
   taskwarrior tags from service labels with ``label_template``.
 - Removed the ``Issue`` class, ``Service.ISSUE_CLASS`` and
-  ``Service.get_issue_for_record``. A service now maps each record itself in
-  ``Service.to_taskwarrior(record)``, which returns a ``Task``. The helpers of
-  ``Issue`` moved to ``Service``.
+  ``Service.get_issue_for_record``. A service now maps each record to a
+  ``Task`` itself. The helpers of ``Issue`` moved to ``Service``.
 - ``Task.description`` is a ``bugwarrior.description.Description``, built from
   the title, url, number and kind of the task. Bugwarrior formats it with the
   general configuration. A ``Task`` does not accept a plain string. Removed

@@ -94,7 +94,7 @@ class TeamworkService(Service):
             ):
                 issue["host"] = self.config.host
                 issue["annotations"] = self.get_comments(issue)
-                yield self.get_task_for_record(issue)
+                yield self.to_taskwarrior(issue)
 
     def get_task_url(self, record: dict[str, Any]) -> str:
         return record["host"] + "/#/tasks/" + str(record["id"])

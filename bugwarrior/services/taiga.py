@@ -78,7 +78,7 @@ class TaigaService(Service):
                 task, project, task_type, task_type_short
             )
             task["url"] = self.build_url(task, project, task_type_short)
-            yield self.get_task_for_record(task)
+            yield self.to_taskwarrior(task)
 
     def issues(self) -> Iterator[Task]:
         url = self.config.base_uri + "/api/v1/users/me"

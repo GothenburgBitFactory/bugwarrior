@@ -204,7 +204,7 @@ class BitbucketService(Service):
             issue["project"] = projectName
             issue["url"] = url
             issue["annotations"] = self.get_annotations(tag, issue, url)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
         if self.config.include_merge_requests:
             pull_requests = functools.reduce(
@@ -234,7 +234,7 @@ class BitbucketService(Service):
                 issue["project"] = projectName
                 issue["url"] = url
                 issue["annotations"] = self.get_annotations(tag, issue, url)
-                yield self.get_task_for_record(issue)
+                yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> BitbucketTask:
         description = Description(

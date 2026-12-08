@@ -81,14 +81,6 @@ class Service(abc.ABC):
             )
         return password
 
-    @abc.abstractmethod
-    def to_taskwarrior(self, record: dict[str, Any]) -> "Task":
-        """Transform a foreign record into a taskwarrior Task.
-
-        :param `record`: Foreign record.
-        """
-        raise NotImplementedError()
-
     def render_tags_from_labels(
         self, record: dict[str, Any], labels: list[str]
     ) -> list[str]:
@@ -112,20 +104,12 @@ class Service(abc.ABC):
         """Map a service priority to a Taskwarrior one, or use default_priority."""
         return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
-    def get_task_for_record(self, record: dict[str, Any]) -> "Task":
-        """Map a foreign record to a task.
-
-        :param `record`: Foreign record.
-        """
-        return self.to_taskwarrior(record)
-
     @abc.abstractmethod
     def issues(self) -> Iterator["Task"]:
         """Yield a task for each issue held by a remote service.
 
-        Fetch foreign records and pass each through :meth:`get_task_for_record`,
-        which maps it to a Task. Bugwarrior then formats each task and applies
-        the user's templates.
+        Fetch foreign records and map each one to an instance of TASK_SCHEMA.
+        Bugwarrior then formats each task and applies the user's templates.
         """
         raise NotImplementedError()
 

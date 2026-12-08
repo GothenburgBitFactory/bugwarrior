@@ -210,7 +210,7 @@ class AzureDevopsService(Service):
             issue["project"] = issue["ParentTitle"]
             issue["namespace"] = f"{self.config.organization}\\{self.config.project}"
             issue["annotations"] = self.annotations(issue)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> AzureDevopsTask:
         fields = record["fields"]

@@ -95,7 +95,7 @@ class GerritService(Service):
         for change in changes:
             change["url"] = self.build_url(change)
             change["annotations"] = self.annotations(change)
-            yield self.get_task_for_record(change)
+            yield self.to_taskwarrior(change)
 
     def build_url(self, change: dict[str, Any]) -> str:
         return f"{self.config.base_uri}/#/c/{change['_number']}/"

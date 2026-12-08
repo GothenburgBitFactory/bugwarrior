@@ -505,7 +505,7 @@ class GitlabService(Service):
             issue["record_type"] = issue_type
             issue["annotations"] = self.annotations(repo, issue_url, type_plural, issue)
             issue["truncated_description"] = self.description(issue)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def _get_todo_objs(self, todos: list[GitlabTodoEntry]) -> Iterator[Task]:
         for project, todo in todos:
@@ -521,7 +521,7 @@ class GitlabService(Service):
             todo["namespace"] = "todo"
             todo["record_type"] = "todo"
             todo["annotations"] = Annotations()
-            yield self.get_task_for_record(todo)
+            yield self.to_taskwarrior(todo)
 
     def include(self, issue: GitlabIssueEntry) -> bool:
         """Return true if the issue in question should be included"""

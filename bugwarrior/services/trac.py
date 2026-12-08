@@ -146,7 +146,7 @@ class TracService(Service):
             # Trac plugins can add a "project" field to tickets.
             issue["project_name"] = project
             issue["annotations"] = self.annotations(issue)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TracTask:
         description = Description(

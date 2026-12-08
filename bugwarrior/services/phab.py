@@ -168,7 +168,7 @@ class PhabricatorService(Service):
             task["type"] = "issue"
             # task["annotations"] = self.annotations(phid, issue)
 
-            yield self.get_task_for_record(task)
+            yield self.to_taskwarrior(task)
 
     def revisions(self) -> Iterator[Task]:
         try:
@@ -219,7 +219,7 @@ class PhabricatorService(Service):
             diff["project"] = self.config.target  # a sensible default
             diff["type"] = "pull_request"
             # diff["annotations"] = self.annotations(phid, issue)
-            yield self.get_task_for_record(diff)
+            yield self.to_taskwarrior(diff)
 
     def issues(self) -> Iterator[Task]:
         yield from self.tasks()

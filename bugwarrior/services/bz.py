@@ -257,7 +257,7 @@ class BugzillaService(Service):
             else:
                 issue["assigned_on"] = None
 
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def _get_assigned_date(self, issue: dict[str, Any]) -> str | None:
         bug = self.bz.getbug(issue["id"])

@@ -183,7 +183,7 @@ class LogseqService(Service):
             issue[0]["page_title"] = (
                 parent_page["originalName"] if parent_page else None
             )
-            yield self.get_task_for_record(issue[0])
+            yield self.to_taskwarrior(issue[0])
 
     # replace characters that cause escaping issues like [] and "
     # this is a workaround for https://github.com/ralphbean/taskw/issues/172

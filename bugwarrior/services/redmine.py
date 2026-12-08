@@ -159,7 +159,7 @@ class RedMineService(Service):
         )
         log.debug(" Found %i total.", len(issues))
         for issue in issues:
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> RedMineTask:
         description = Description(

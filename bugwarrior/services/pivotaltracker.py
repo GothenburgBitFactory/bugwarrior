@@ -146,7 +146,7 @@ class PivotalTrackerService(Service):
                 )
                 # The API can return a "blockers" list on a story, so use another name.
                 story["blockers_text"] = self.blockers(blockers)
-                yield self.get_task_for_record(story)
+                yield self.to_taskwarrior(story)
 
     def api_request(self, endpoint: str, params: dict[str, Any] | None = None) -> Any:
         """

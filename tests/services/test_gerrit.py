@@ -85,7 +85,7 @@ class TestGerritIssue:
 
     def test_work_in_progress(self, service, record, computed):
         record["work_in_progress"] = True
-        task = service.get_task_for_record(record | computed)
+        task = service.to_taskwarrior(record | computed)
 
         expected = {
             "annotations": [],

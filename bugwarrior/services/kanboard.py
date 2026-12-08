@@ -115,7 +115,7 @@ class KanboardService(Service):
             # Resolve a task's comments.
             task["annotations"] = self.annotations(task, task["url"])
 
-            yield self.get_task_for_record(task)
+            yield self.to_taskwarrior(task)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> KanboardTask:
         task_id = int(record["id"])

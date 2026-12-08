@@ -155,7 +155,7 @@ class NextcloudDeckService(Service):
                         card["stack"] = stack
                         card["annotations"] = self.annotations(card)
                         if self.include(card):
-                            yield self.get_task_for_record(card)
+                            yield self.to_taskwarrior(card)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> NextcloudDeckTask:
         description = Description(title=record["title"])

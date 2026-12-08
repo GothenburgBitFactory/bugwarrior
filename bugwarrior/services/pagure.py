@@ -175,7 +175,7 @@ class PagureService(Service):
             issue["project_name"] = repo
             issue["type"] = "pull_request" if "branch" in issue else "issue"
             issue["annotations"] = self.annotations(issue)
-            yield self.get_task_for_record(issue)
+            yield self.to_taskwarrior(issue)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> PagureTask:
         if record["type"] == "pull_request":
