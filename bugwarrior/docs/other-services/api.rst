@@ -17,6 +17,11 @@ warning, release notes, or semantic version bumping.
                      validate_unique_key,coerce_datetime
    :member-order: bysource
 
+.. automodule:: bugwarrior.annotations
+   :members:
+   :exclude-members: __init__,model_config,serialize
+   :member-order: bysource
+
 .. automodule:: bugwarrior.description
    :members:
    :exclude-members: __init__,model_config,serialize
@@ -61,5 +66,8 @@ v2.0
   the title, url, number and kind of the task. Bugwarrior formats it with the
   general configuration. A ``Task`` does not accept a plain string. Removed
   ``Service.get_default_description`` and ``Service.build_default_description``.
-- ``Service.build_annotations`` accepts an author of ``None`` for a note that
-  has no author. Bugwarrior writes that note without the ``@author -`` prefix.
+- ``Task.annotations`` is a ``bugwarrior.annotations.Annotations``, built from
+  (author, message) pairs and the url of the task. An author of ``None`` marks
+  a note that has no author, which is written without the ``@author -``
+  prefix. Bugwarrior formats the annotations with the general configuration.
+  Removed ``Service.build_annotations``.

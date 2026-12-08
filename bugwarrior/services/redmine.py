@@ -9,6 +9,7 @@ from pydantic import Field, field_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Duration, Numeric, String, Task, Udas
@@ -167,7 +168,7 @@ class RedMineService(Service):
         return RedMineTask(
             description=description,
             project=self.get_project_name(record["project"]["name"]),
-            annotations=[],
+            annotations=Annotations(),
             priority=self.get_priority(record.get("priority", {}).get("name")),
             udas=RedMineUdas(
                 url=self.get_issue_url(record),

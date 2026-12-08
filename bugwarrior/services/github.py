@@ -10,6 +10,7 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
@@ -311,7 +312,7 @@ class GithubService(Service):
         user, repo = tag.split("/")
         return self.client.get_comments(user, repo, number)
 
-    def annotations(self, tag: str, issue: dict[str, Any]) -> list[str]:
+    def annotations(self, tag: str, issue: dict[str, Any]) -> Annotations:
         url = issue["html_url"]
         annotations = []
         if self.main_config.annotation_comments:
@@ -324,7 +325,7 @@ class GithubService(Service):
                     log.debug(" ignoring comment from %s", login)
                     continue
                 annotations.append((login, c["body"]))
-        return self.build_annotations(annotations, url)
+        return Annotations(comments=annotations, url=url)
 
     def body(self, issue: dict[str, Any]) -> str | None:
         body = issue["body"]
@@ -444,7 +445,7 @@ class GithubService(Service):
             description=description,
             project=record["project"],
             priority=self.config.default_priority,
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             tags=self.get_tags(record),
             entry=record.get("created_at"),
             end=record.get("closed_at"),

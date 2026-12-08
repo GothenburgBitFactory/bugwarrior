@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.gitlab import GitlabClient, GitlabService
 
 from ..base import get_validated_service, validate
@@ -73,7 +74,7 @@ def issue_record(issue):
         "project_name": "project",
         "namespace": "arbitrary_namespace",
         "record_type": "issue",
-        "annotations": [],
+        "annotations": Annotations(),
         "truncated_description": "",
     }
 
@@ -153,7 +154,7 @@ def todo_record(todo):
         "project_name": "project",
         "namespace": "arbitrary_namespace",
         "record_type": "todo",
-        "annotations": [],
+        "annotations": Annotations(),
     }
 
 
@@ -207,7 +208,7 @@ def mr_record(mr):
         "project_name": "project",
         "namespace": "arbitrary_namespace",
         "record_type": "merge_request",
-        "annotations": [],
+        "annotations": Annotations(),
         "truncated_description": "",
     }
 

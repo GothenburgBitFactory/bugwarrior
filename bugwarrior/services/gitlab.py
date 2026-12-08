@@ -10,6 +10,7 @@ import requests
 import urllib3
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
@@ -465,14 +466,14 @@ class GitlabService(Service):
 
     def annotations(
         self, repo: dict[str, Any], url: str, issue_type: str, issue: dict[str, Any]
-    ) -> list[str]:
+    ) -> Annotations:
         annotations = []
 
         if self.main_config.annotation_comments:
             notes = self.gitlab_client.get_notes(repo["id"], issue_type, issue["iid"])
             annotations = ((n["author"]["username"], n["body"]) for n in notes)
 
-        return self.build_annotations(annotations, url)
+        return Annotations(comments=annotations, url=url)
 
     def include_todo(
         self, repos: list[dict[str, Any]]
@@ -519,7 +520,7 @@ class GitlabService(Service):
             todo["project_name"] = project_name
             todo["namespace"] = "todo"
             todo["record_type"] = "todo"
-            todo["annotations"] = []
+            todo["annotations"] = Annotations()
             yield self.get_task_for_record(todo)
 
     def include(self, issue: GitlabIssueEntry) -> bool:
@@ -678,7 +679,7 @@ class GitlabService(Service):
             description=description,
             project=record["project_name"],
             priority=priority,
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             tags=self.get_tags(record),
             due=duedate,
             entry=created,

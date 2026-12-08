@@ -14,6 +14,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -70,13 +71,15 @@ class TrelloService(Service):
                     card["annotations"] = self.annotations(card)
                     yield self.get_task_for_record(card)
 
-    def annotations(self, card_json: dict[str, Any]) -> list[str]:
+    def annotations(self, card_json: dict[str, Any]) -> Annotations:
         """A wrapper around get_comments that build the taskwarrior
         annotations."""
         comments = self.get_comments(card_json["id"])
-        annotations = self.build_annotations(
-            ((c["memberCreator"]["username"], c["data"]["text"]) for c in comments),
-            card_json["shortUrl"],
+        annotations = Annotations(
+            comments=(
+                (c["memberCreator"]["username"], c["data"]["text"]) for c in comments
+            ),
+            url=card_json["shortUrl"],
         )
         return annotations
 
@@ -168,7 +171,7 @@ class TrelloService(Service):
             due=record["due"],
             priority=self.config.default_priority,
             tags=self.get_tags(record),
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             udas=TrelloUdas(
                 card=record["name"],
                 cardid=record["id"],

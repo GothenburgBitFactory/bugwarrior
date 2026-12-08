@@ -8,6 +8,7 @@ import pydantic
 from pydantic import Field
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import String, Task, Udas
@@ -235,7 +236,7 @@ class PhabricatorService(Service):
             description=description,
             project=record["project"],
             priority=self.get_priority(record.get("priority")),
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             udas=PhabricatorUdas(
                 title=record["title"],
                 url=record["uri"],

@@ -10,6 +10,7 @@ from kanboard import Client
 from pydantic import Field, computed_field
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -76,12 +77,12 @@ class KanboardService(Service):
         default_query = f"status:open assignee:{self.config.username}"
         self.query = self.config.query or default_query
 
-    def annotations(self, task: dict[str, Any], url: str) -> list[str]:
+    def annotations(self, task: dict[str, Any], url: str) -> Annotations:
         comments = []
         if int(task.get("nb_comments", 0)):
             comments = self.client.get_all_comments(task_id=task["id"])
-        return self.build_annotations(
-            ((c["name"], c["comment"]) for c in comments), url
+        return Annotations(
+            comments=((c["name"], c["comment"]) for c in comments), url=url
         )
 
     def issues(self) -> Iterator[Task]:
@@ -126,7 +127,7 @@ class KanboardService(Service):
             description=description,
             project=re.sub(r"[^a-zA-Z0-9]", "_", project_name).strip("_"),
             priority=self.get_priority(record.get("priority")),
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             tags=record.get("tags", []),
             due=_parse_timestamp(record.get("date_due", 0)),
             entry=_parse_timestamp(record.get("date_creation", 0)),

@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -139,16 +140,16 @@ class BitbucketService(Service):
         response = self.get_collection(f"/repositories/{tag}/pullrequests/")
         return [(tag, issue) for issue in response]
 
-    def get_annotations(self, tag: str, issue: dict[str, Any], url: str) -> list[str]:
+    def get_annotations(self, tag: str, issue: dict[str, Any], url: str) -> Annotations:
         response = self.get_collection(
             f"/repositories/{tag}/pullrequests/{issue['id']}/comments"
         )
-        return self.build_annotations(
-            (
+        return Annotations(
+            comments=(
                 (comment["user"]["username"], comment["content"]["raw"])
                 for comment in response
             ),
-            url,
+            url=url,
         )
 
     def get_owner(self, issue: tuple[str, dict[str, Any]]) -> str | None:

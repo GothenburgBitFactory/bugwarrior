@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.pivotaltracker import PivotalTrackerService
 
 from ..base import validate
@@ -152,10 +153,12 @@ QUERY = {
 COMPUTED = {
     "request_user": "starkiller",
     "owned_user": "starkiller",
-    "annotations": [
-        "@task - status: False - Port 0",
-        "@task - status: False - Port 90",
-    ],
+    "annotations": Annotations(
+        comments=[
+            ("task", "status: False - Port 0"),
+            ("task", "status: False - Port 90"),
+        ]
+    ),
     "blockers_text": "Description: Set weapons to stun State: False",
     "project_name": PROJECT["name"],
 }
@@ -252,7 +255,10 @@ class TestPivotalTrackerIssue:
     def test_to_taskwarrior(self, service):
         expected_output = {
             "description": "(bw)Story#561 - Tractor beam loses power intermitte .. http://localhost/story/show/561",
-            "annotations": COMPUTED["annotations"],
+            "annotations": [
+                "@task - status: False - Port 0",
+                "@task - status: False - Port 90",
+            ],
             "pivotalclosed": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
             "pivotalcreated": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),
             "pivotalupdated": datetime(2019, 5, 14, 12, 0, tzinfo=UTC),

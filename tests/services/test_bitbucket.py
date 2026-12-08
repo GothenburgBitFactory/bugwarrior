@@ -1,6 +1,7 @@
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.bitbucket import BitbucketService
 
 from .base import to_taskwarrior
@@ -23,7 +24,7 @@ def record():
         "title": "Some Title",
         "url": "http://hello-there.com/",
         "project": "Something",
-        "annotations": ["One"],
+        "annotations": Annotations(comments=[(None, "One")]),
     }
 
 
@@ -42,7 +43,7 @@ class TestBitbucketIssue:
             "description": "(bw)Is#100 - Some Title .. http://hello-there.com/",
             "project": record["project"],
             "priority": service.PRIORITY_MAP[record["priority"]],
-            "annotations": record["annotations"],
+            "annotations": ["One"],
             "bitbucketurl": record["url"],
             "bitbucketid": record["id"],
             "bitbuckettitle": record["title"],

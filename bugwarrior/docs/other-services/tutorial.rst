@@ -60,6 +60,7 @@ Fire up your favorite editor and import the base classes and whatever library yo
   import requests
 
   from bugwarrior import config
+  from bugwarrior.annotations import Annotations
   from bugwarrior.description import Description
   from bugwarrior.services import Service, Client
   from bugwarrior.task import Numeric, String, Task, Udas
@@ -185,7 +186,7 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
                       comment['author']['name'],
                       comment['message']
                   ) for comment in comments['nodes'])
-                  issue['annotations'] = self.build_annotations(annotations)
+                  issue['annotations'] = Annotations(comments=annotations)
 
               yield self.get_task_for_record(issue)
 
@@ -194,7 +195,7 @@ Now for the main service class, which bugwarrior invokes to fetch issues and map
               description=Description(title=record['title'], kind='Bug'),
               project=self.config.target,
               priority=self.config.default_priority,
-              annotations=record.get('annotations', []),
+              annotations=record.get('annotations', Annotations()),
               tags=self.get_tags(record),
               entry=record.get('createdAt'),
               udas=GitBugUdas(
@@ -223,6 +224,11 @@ The ``description`` of the task is a ``Description``. Bugwarrior formats it with
 - url
 - number
 - kind (a short label for the type of task, such as "PR", defaulting to "Is")
+
+The ``annotations`` of the task are an ``Annotations``, which bugwarrior also formats with the general configuration, such as ``annotation_length``. It takes the following keyword arguments, both optional:
+
+- comments (a list of (author, message) pairs; an author of None marks a note without author)
+- url (written before the comments when ``annotation_links`` is set)
 
 .. note::
 

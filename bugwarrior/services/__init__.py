@@ -4,7 +4,7 @@ Service API
 """
 
 import abc
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 import logging
 import math
 import re
@@ -17,7 +17,6 @@ import requests
 from bugwarrior.config import schema, secrets
 from bugwarrior.config.validation import raise_template_error
 from bugwarrior.description import Description
-from bugwarrior.urls import get_processed_url
 
 if TYPE_CHECKING:
     from bugwarrior.task import Task
@@ -116,39 +115,6 @@ class Service(abc.ABC):
         """Map a service priority to a Taskwarrior one, or use default_priority."""
         return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
-    def build_annotations(
-        self, annotations: Iterable[tuple[str | None, str]], url: str | None = None
-    ) -> list[str]:
-        """Format annotations, respecting configuration values.
-
-        :param `annotations`: (author, message) pairs from the service. An
-            author of None marks a note that has no author. Bugwarrior writes
-            that note without the "@author - " prefix.
-        :param `url`: Url to prepend to the annotations.
-        """
-        final = []
-        if url and self.main_config.annotation_links:
-            final.append(get_processed_url(self.main_config, url))
-        if self.main_config.annotation_comments:
-            for author, message in annotations:
-                message = message.strip()
-                # An empty author is a comment that the service could not
-                # attribute, and bugwarrior has always left those out.
-                if not message or author == "":
-                    continue
-
-                if not self.main_config.annotation_newlines:
-                    message = message.replace("\n", "").replace("\r", "")
-
-                annotation_length = self.main_config.annotation_length
-                if annotation_length:
-                    message = "{}{}".format(
-                        message[:annotation_length],
-                        "..." if len(message) > annotation_length else "",
-                    )
-                final.append(message if author is None else f"@{author} - {message}")
-        return final
-
     def _apply_templates(self, task: "Task") -> None:
         """Render the user's field and tag templates onto a mapped task.
 
@@ -191,6 +157,7 @@ class Service(abc.ABC):
         task = self.to_taskwarrior(record)
         if task.description is not None:
             task.description._main_config = self.main_config
+        task.annotations._main_config = self.main_config
         self._apply_templates(task)
         return task
 

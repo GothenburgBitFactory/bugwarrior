@@ -10,6 +10,7 @@ from todoist_api_python.api import TodoistAPI
 from todoist_api_python.models import Task as ApiTask
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, String, Task, Udas
@@ -130,18 +131,18 @@ class TodoistService(Service):
 
     def annotations(
         self, user_index: dict[Any, str], issue: dict[str, Any]
-    ) -> list[str]:
+    ) -> Annotations:
         comments = (
             self.client.get_comments(issue["id"])
             if self.main_config.annotation_comments
             else []
         )
-        return self.build_annotations(
-            [
+        return Annotations(
+            comments=[
                 (user_index.get(comment.poster_id) or "", comment.content)
                 for comment in comments
             ],
-            issue["url"],
+            url=issue["url"],
         )
 
     def issues(self) -> Iterator[Task]:
@@ -217,7 +218,7 @@ class TodoistService(Service):
             description=description,
             project=record["project"],
             priority=self.get_priority(record.get("priority")),
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             tags=(
                 self.get_tags_from_labels(record, record["labels"])
                 if record["labels"]

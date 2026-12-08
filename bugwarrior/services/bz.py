@@ -12,6 +12,7 @@ import pydantic
 from pydantic import BeforeValidator, Field
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.config.schema import StrippedTrailingSlashUrl
 from bugwarrior.description import Description
 from bugwarrior.services import Service
@@ -146,15 +147,16 @@ class BugzillaService(Service):
 
         return True
 
-    def annotations(self, tag: str, issue: dict[str, Any]) -> list[str]:
+    def annotations(self, tag: str, issue: dict[str, Any]) -> Annotations:
         base_url = f"{self.config.base_uri}/show_bug.cgi?id="
         long_url = base_url + str(issue["id"])
         url = long_url
 
         if "comments" in issue:
             comments = issue.get("comments", [])
-            return self.build_annotations(
-                ((c["author"].split("@")[0], c["text"]) for c in comments), url
+            return Annotations(
+                comments=((c["author"].split("@")[0], c["text"]) for c in comments),
+                url=url,
             )
         else:
             # Backwards compatibility (old python-bugzilla/bugzilla instances)
@@ -172,9 +174,11 @@ class BugzillaService(Service):
             def _parse_body(obj: dict[str, Any]) -> str | None:
                 return obj.get("text", obj.get("body"))
 
-            return self.build_annotations(
-                ((_parse_author(c["author"]), _parse_body(c) or "") for c in comments),
-                url,
+            return Annotations(
+                comments=(
+                    (_parse_author(c["author"]), _parse_body(c) or "") for c in comments
+                ),
+                url=url,
             )
 
     def issues(self) -> Iterator[Task]:
@@ -273,7 +277,7 @@ class BugzillaService(Service):
             description=description,
             project=record["component"],
             priority=self.get_priority(record.get("priority")),
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             udas=BugzillaUdas(
                 url=record["url"],
                 summary=record["summary"],

@@ -8,6 +8,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -132,14 +133,17 @@ class NextcloudDeckService(Service):
         # no filters defined: then it's included
         return True
 
-    def annotations(self, card: dict[str, Any]) -> list[str]:
+    def annotations(self, card: dict[str, Any]) -> Annotations:
         comments = (
             self.client.get_comments(card["id"])["ocs"]["data"]
             if self.main_config.annotation_comments
             else []
         )
-        return self.build_annotations(
-            (comment["actorDisplayName"], comment["message"]) for comment in comments
+        return Annotations(
+            comments=(
+                (comment["actorDisplayName"], comment["message"])
+                for comment in comments
+            )
         )
 
     def issues(self) -> Iterator[Task]:

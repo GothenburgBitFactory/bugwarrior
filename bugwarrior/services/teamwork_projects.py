@@ -7,6 +7,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -68,7 +69,7 @@ class TeamworkService(Service):
         self.user_id = user["account"]["userId"]
         self.name = user["account"]["firstname"] + " " + user["account"]["lastname"]
 
-    def get_comments(self, issue: dict[str, Any]) -> list[str]:
+    def get_comments(self, issue: dict[str, Any]) -> Annotations:
         if self.main_config.annotation_comments and issue.get("comments-count", 0) > 0:
             endpoint = f"tasks/{issue['id']}/comments.json"
             comments = self.client.get(endpoint)
@@ -79,8 +80,8 @@ class TeamworkService(Service):
                 )
                 text = comment["body"]
                 comment_list.append((author, text))
-            return self.build_annotations(comment_list, None)
-        return []
+            return Annotations(comments=comment_list)
+        return Annotations()
 
     def issues(self) -> Iterator[Task]:
         response = self.client.get("tasks.json")
@@ -113,7 +114,7 @@ class TeamworkService(Service):
             entry=record.get("created-on"),
             end=None if is_open else modified,
             modified=modified,
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             udas=TeamworkUdas(
                 url=self.get_task_url(record),
                 title=record.get("content", ""),

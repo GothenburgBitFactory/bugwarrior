@@ -10,6 +10,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
@@ -101,7 +102,7 @@ class PivotalTrackerService(Service):
 
     def annotations(
         self, annotations: list[dict[str, Any]], story: dict[str, Any]
-    ) -> list[str]:
+    ) -> Annotations:
         final_annotations = []
         if self.main_config.annotation_comments:
             annotation_template = Template(self.config.annotation_template)
@@ -109,7 +110,7 @@ class PivotalTrackerService(Service):
                 final_annotations.append(
                     ("task", annotation_template.render(annotation))
                 )
-        return self.build_annotations(final_annotations, story.get("url"))
+        return Annotations(comments=final_annotations, url=story.get("url"))
 
     def blockers(self, blocker_list: list[dict[str, Any]]) -> str | None:
         blockers = []
@@ -203,7 +204,7 @@ class PivotalTrackerService(Service):
             description=description,
             project=re.sub(r"[^a-zA-Z0-9]", "_", record["project_name"]).lower(),
             priority=self.config.default_priority,
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             tags=self.get_tags(record),
             udas=PivotalTrackerUdas(
                 url=record["url"],

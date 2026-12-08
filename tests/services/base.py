@@ -18,13 +18,14 @@ def get_mock_service(
 
 
 def to_taskwarrior(service, record):
-    """Map a record with "to_taskwarrior", and give its description the config.
+    """Map a record with "to_taskwarrior", and give the task the config.
 
-    Service.get_task_for_record gives the description the general configuration
-    it needs to render. A test of "to_taskwarrior" skips that method, so this
-    helper does the same step.
+    Service.get_task_for_record gives the description and the annotations the
+    general configuration that they need to render. A test of "to_taskwarrior"
+    skips that method, so this helper does the same step.
     """
     task = service.to_taskwarrior(record)
     if task.description is not None:
         task.description._main_config = service.main_config
+    task.annotations._main_config = service.main_config
     return task

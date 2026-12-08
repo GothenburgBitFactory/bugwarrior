@@ -2,6 +2,7 @@ from dateutil.parser import parse as parse_date
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.config.schema import MainSectionConfig
 from bugwarrior.services.trello import TrelloConfig, TrelloService
 
@@ -202,17 +203,10 @@ class TestTrelloService:
     def test_annotations(self, config, cards):
         service = get_validated_service(config)
         annotations = service.annotations(cards[0])
-        assert list(annotations) == ["@luidgi - Preums", "@mario - Deuz"]
-
-    def test_annotations_with_link(self, config, cards):
-        config["general"]["annotation_links"] = "true"
-        service = get_validated_service(config)
-        annotations = service.annotations(cards[0])
-        assert list(annotations) == [
-            "https://trello.com/c/AAaaBBbb",
-            "@luidgi - Preums",
-            "@mario - Deuz",
-        ]
+        assert annotations == Annotations(
+            comments=[("luidgi", "Preums"), ("mario", "Deuz")],
+            url="https://trello.com/c/AAaaBBbb",
+        )
 
     def test_issues(self, config):
         config["myservice"].update(

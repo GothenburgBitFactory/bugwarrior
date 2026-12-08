@@ -10,6 +10,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Status, String, Task, Udas
@@ -330,8 +331,9 @@ class LogseqService(Service):
             description=description,
             project=record["graph"],
             priority=self.get_priority(record.get("priority")),
-            annotations=self.build_annotations(
-                [(None, line) for line in annotations], self.get_url(record)
+            annotations=Annotations(
+                comments=[(None, line) for line in annotations],
+                url=self.get_url(record),
             ),
             tags=self.get_tags_from_labels(record, self.get_tags_from_content(record)),
             due=deadline_date,

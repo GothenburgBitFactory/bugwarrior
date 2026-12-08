@@ -1,5 +1,6 @@
 import pytest
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.trac import TracService
 
 from .base import to_taskwarrior
@@ -57,13 +58,13 @@ class TestTracIssue:
         return service
 
     def test_to_taskwarrior(self, service, record):
-        record["annotations"] = ["alpha", "beta"]
+        record["annotations"] = Annotations(comments=[(None, "alpha"), (None, "beta")])
         record["project_name"] = "some project"
         expected_output = {
             "description": "(bw)Is#204 - Some Summary .. http://some/url.com/",
             "project": record["project_name"],
             "priority": service.PRIORITY_MAP[record["priority"]],
-            "annotations": record["annotations"],
+            "annotations": ["alpha", "beta"],
             "tracurl": record["url"],
             "tracsummary": record["summary"],
             "tracnumber": record["number"],

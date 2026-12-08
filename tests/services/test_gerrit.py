@@ -3,6 +3,7 @@ import json
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.gerrit import GerritService
 
 from .base import to_taskwarrior
@@ -46,12 +47,7 @@ def record():
 @pytest.fixture
 def computed():
     """Return the keys that issues() adds to each change."""
-    return {
-        "annotations": [
-            # TODO - test annotations?
-        ],
-        "url": "https://one.com/#/c/1/",
-    }
+    return {"annotations": Annotations(), "url": "https://one.com/#/c/1/"}
 
 
 class TestGerritIssue:

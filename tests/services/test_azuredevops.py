@@ -3,6 +3,7 @@ from unittest import mock
 
 import pytest
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.azuredevops import AzureDevopsService, striphtml
 
 from ..base import validate
@@ -173,7 +174,7 @@ class TestAzureDevopsService:
 
     def test_to_taskwarrior(self, service, record):
         record["project"] = None
-        record["annotations"] = []
+        record["annotations"] = Annotations()
         record["namespace"] = "test_organization\\test_project"
 
         expected = {

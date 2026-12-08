@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.taiga import TaigaService
 
 from .base import to_taskwarrior
@@ -29,9 +30,7 @@ def record():
 class TestTaigaIssue:
     def test_to_taskwarrior(self, service, record):
         record["project_slug"] = "awesome"
-        record["annotations"] = [
-            # TODO - test annotations?
-        ]
+        record["annotations"] = Annotations()
         record["url"] = "this is a url"
 
         actual = to_taskwarrior(service, record).to_task_data()

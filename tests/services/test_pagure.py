@@ -3,6 +3,7 @@ import datetime
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.pagure import PagureService
 
 from .base import to_taskwarrior
@@ -24,7 +25,7 @@ def record():
         "comments": [],
         "type": "issue",
         "project_name": "repo",
-        "annotations": [],
+        "annotations": Annotations(),
     }
 
 

@@ -9,6 +9,7 @@ import requests
 import requests.auth
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -99,7 +100,7 @@ class GerritService(Service):
     def build_url(self, change: dict[str, Any]) -> str:
         return f"{self.config.base_uri}/#/c/{change['_number']}/"
 
-    def annotations(self, change: dict[str, Any]) -> list[str]:
+    def annotations(self, change: dict[str, Any]) -> Annotations:
         entries = []
         for item in change["messages"]:
             for key in ["name", "username", "email"]:
@@ -120,7 +121,7 @@ class GerritService(Service):
             )
             entries.append((username, message))
 
-        return self.build_annotations(entries, self.build_url(change))
+        return Annotations(comments=entries, url=self.build_url(change))
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GerritTask:
         description = Description(

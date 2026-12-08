@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.config import Priority
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
@@ -101,8 +102,8 @@ class BTSService(Service):
         resp = requests.get(UDD_BUGS_SEARCH, request_params)
         return Client.json_response(resp)
 
-    def annotations(self, issue: dict[str, Any]) -> list[str]:
-        return self.build_annotations([], issue["url"])
+    def annotations(self, issue: dict[str, Any]) -> Annotations:
+        return Annotations(comments=[], url=issue["url"])
 
     def issues(self) -> Iterator[Task]:
         # Initialise empty list of bug numbers
@@ -162,7 +163,7 @@ class BTSService(Service):
         return BTSTask(
             description=description,
             priority=self.get_priority(record.get("severity")),
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             udas=BTSUdas(
                 subject=record["subject"],
                 url=record["url"],

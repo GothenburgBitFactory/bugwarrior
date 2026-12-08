@@ -18,6 +18,7 @@ import googleapiclient.discovery
 from pydantic import Field
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import String, Task, Udas
@@ -169,9 +170,10 @@ class GmailService(Service):
 
         return threads
 
-    def annotations(self, record: dict[str, Any]) -> list[str]:
-        return self.build_annotations(
-            [(record["last_sender_name"], record["subject"])], record["url"]
+    def annotations(self, record: dict[str, Any]) -> Annotations:
+        return Annotations(
+            comments=[(record["last_sender_name"], record["subject"])],
+            url=record["url"],
         )
 
     def issues(self) -> Iterator[Task]:
@@ -205,8 +207,8 @@ class GmailService(Service):
             ),
         )
 
-    def get_annotations(self, record: dict[str, Any]) -> list[str]:
-        return record.get("annotations", [])
+    def get_annotations(self, record: dict[str, Any]) -> Annotations:
+        return record.get("annotations", Annotations())
 
     def get_entry(self, internal_date: str) -> datetime:
         # internal_date is in milliseconds, convert to seconds and create UTC datetime

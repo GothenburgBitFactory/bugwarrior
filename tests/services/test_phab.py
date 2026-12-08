@@ -1,5 +1,6 @@
 import pytest
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.phab import PhabricatorService
 
 from .base import to_taskwarrior
@@ -17,7 +18,7 @@ def record():
         "title": "A phine phabricator issue",
         "project": "PHROJECT",
         "type": "issue",
-        "annotations": [],
+        "annotations": Annotations(),
     }
 
 

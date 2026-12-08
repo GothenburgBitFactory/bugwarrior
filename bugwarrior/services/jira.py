@@ -13,6 +13,7 @@ from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 from requests.cookies import RequestsCookieJar
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -271,10 +272,13 @@ class JiraService(Service):
 
         return body
 
-    def annotations(self, issue: Any, url: str) -> list[str]:
+    def annotations(self, issue: Any, url: str) -> Annotations:
         comments = self.jira.comments(issue.key) or []
-        return self.build_annotations(
-            ((comment.author.displayName, comment.body) for comment in comments), url
+        return Annotations(
+            comments=(
+                (comment.author.displayName, comment.body) for comment in comments
+            ),
+            url=url,
         )
 
     def issues(self) -> Iterator[Task]:
@@ -372,8 +376,8 @@ class JiraService(Service):
                 # string
                 yield _parse_sprint_string(sprint)
 
-    def get_annotations(self, record: dict[str, Any]) -> list[str]:
-        return record.get("annotations", [])
+    def get_annotations(self, record: dict[str, Any]) -> Annotations:
+        return record.get("annotations", Annotations())
 
     def get_project(self, record: dict[str, Any]) -> str:
         return record["key"].rsplit("-", 1)[0]

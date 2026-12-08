@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.teamwork_projects import TeamworkService
 
 from .base import to_taskwarrior
@@ -94,7 +95,9 @@ class TestTeamworkIssue:
     def test_to_taskwarrior(self, service, record):
         data = record["todo-items"][0]
         data["host"] = "https://test.teamwork_projects.com"
-        data["annotations"] = ["@Greg McCoy - Test comment", "@Bob Test - testing"]
+        data["annotations"] = Annotations(
+            comments=[("Greg McCoy", "Test comment"), ("Bob Test", "testing")]
+        )
         expected_data = {
             "description": "(bw)Is#5 - This is a test issue .. https://test.teamwork_projects.com/#/tasks/5",
             "project": data["project-name"],

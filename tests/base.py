@@ -5,6 +5,7 @@ import unittest.mock
 from pydantic import Field
 
 from bugwarrior import config, services
+from bugwarrior.annotations import Annotations
 from bugwarrior.collect import get_service_instances
 from bugwarrior.config import validation
 from bugwarrior.config.load import format_config
@@ -64,7 +65,9 @@ class DumbService(services.Service):
             description=description,
             project=record.get("project"),
             priority=self.config.default_priority,
-            annotations=record.get("annotations", []),
+            annotations=Annotations(
+                comments=record.get("comments", []), url=record.get("url")
+            ),
             tags=self.get_tags_from_labels(record, record.get("labels", [])),
             udas=udas_model.model_validate(
                 {"url": record.get("url", ""), "type": record.get("type", "issue")}

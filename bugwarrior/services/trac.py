@@ -11,6 +11,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -77,11 +78,11 @@ class TracService(Service):
         else:
             self.trac = offtrac.TracServer(uri + "login/xmlrpc")
 
-    def annotations(self, issue: dict[str, Any]) -> list[str]:
+    def annotations(self, issue: dict[str, Any]) -> Annotations:
         annotations = []
         # without offtrac, we can't get issue comments
         if self.trac is None:
-            return []
+            return Annotations()
         changelog = typing.cast(
             list, self.trac.server.ticket.changeLog(issue["number"])
         )
@@ -89,7 +90,7 @@ class TracService(Service):
             if field == "comment":
                 annotations.append((author, newvalue))
 
-        return self.build_annotations(annotations, issue["url"])
+        return Annotations(comments=annotations, url=issue["url"])
 
     def get_owner(self, issue: tuple[str, dict[str, Any]]) -> str | None:
         return issue[1].get("owner", None) or None

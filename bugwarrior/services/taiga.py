@@ -7,6 +7,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -115,17 +116,17 @@ class TaigaService(Service):
         project: dict[str, Any],
         task_type: str,
         task_type_short: str,
-    ) -> list[str]:
+    ) -> Annotations:
         url = f"{self.config.base_uri}/api/v1/history/{task_type}/{task['id']}"
         response = self.session.get(url)
         history = response.json()
-        return self.build_annotations(
-            (
+        return Annotations(
+            comments=(
                 (item["user"]["username"], item["comment"])
                 for item in history
                 if item["comment"]
             ),
-            self.build_url(task, project, task_type_short),
+            url=self.build_url(task, project, task_type_short),
         )
 
     def to_taskwarrior(self, record: dict[str, Any]) -> TaigaTask:

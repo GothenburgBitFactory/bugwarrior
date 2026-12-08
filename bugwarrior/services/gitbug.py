@@ -10,6 +10,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import String, Task, Udas
@@ -147,7 +148,7 @@ class GitBugService(Service):
                     (comment["author"]["name"], comment["message"])
                     for comment in comments["nodes"]
                 )
-                issue["annotations"] = self.build_annotations(annotations)
+                issue["annotations"] = Annotations(comments=annotations)
 
             yield self.get_task_for_record(issue)
 
@@ -157,7 +158,7 @@ class GitBugService(Service):
             description=description,
             project=self.config.target,
             priority=self.config.default_priority,
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             tags=self.get_tags(record),
             entry=record.get("createdAt"),
             udas=GitBugUdas(

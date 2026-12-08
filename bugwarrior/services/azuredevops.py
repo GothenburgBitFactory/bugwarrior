@@ -10,6 +10,7 @@ from pydantic import BeforeValidator, Field
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
@@ -184,7 +185,7 @@ class AzureDevopsService(Service):
         list_of_items = self.client.get_work_items_from_query(default_query)
         return list_of_items
 
-    def annotations(self, issue: dict[str, Any]) -> list[str]:
+    def annotations(self, issue: dict[str, Any]) -> Annotations:
         # Build Annotations based on comments by commenter and comment text
         url = issue["_links"]["html"]["href"]
         annotations = []
@@ -198,7 +199,7 @@ class AzureDevopsService(Service):
                         name = comment["modifiedBy"]["displayName"]
                     text = format_item(comment["text"]) or ""
                     annotations.append((name, text))
-        return self.build_annotations(annotations, url)
+        return Annotations(comments=annotations, url=url)
 
     def issues(self) -> Iterator[Task]:
         issue_ids = self.get_query()
@@ -226,7 +227,7 @@ class AzureDevopsService(Service):
             priority=self.get_priority(
                 record["fields"].get("Microsoft.VSTS.Common.Priority")
             ),
-            annotations=record.get("annotations", []),
+            annotations=record.get("annotations", Annotations()),
             entry=fields.get("System.CreatedDate"),
             end=fields.get("Microsoft.VSTS.Common.ClosedDate"),
             udas=AzureDevopsUdas(

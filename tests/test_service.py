@@ -9,6 +9,7 @@ from pydantic_core import PydanticSerializationError
 import pytest
 
 from bugwarrior import services
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 
 from .base import DumbService, DumbTask, DumbUdas, make_service
@@ -45,43 +46,67 @@ class TestService:
     def test_architecture(self):
         check_architecture(services.Service, allowed_references={"to_taskwarrior": 2})
 
-    def test_build_annotations_default(self):
+    def test_annotations_default(self):
         service = get_mock_service(DumbService)
 
-        annotations = service.build_annotations(
-            (("some_author", LONG_MESSAGE),), "example.com"
+        task = service.get_task_for_record(
+            {"comments": [("some_author", LONG_MESSAGE)]}
         )
-        assert annotations == [
+        assert task.annotations.rendered == [
             "@some_author - Some message that is over 100 characters. Thi..."
         ]
 
-    def test_build_annotations_limited(self):
+    def test_annotations_limited(self):
         service = get_mock_service(
             DumbService, general_overrides={"annotation_length": "20"}
         )
 
-        annotations = service.build_annotations(
-            (("some_author", LONG_MESSAGE),), "example.com"
+        task = service.get_task_for_record(
+            {"comments": [("some_author", LONG_MESSAGE)]}
         )
-        assert annotations == ["@some_author - Some message that is..."]
+        assert task.annotations.rendered == ["@some_author - Some message that is..."]
 
-    def test_build_annotations_limitless(self):
+    def test_annotations_limitless(self):
         service = get_mock_service(
             DumbService, general_overrides={"annotation_length": None}
         )
 
-        annotations = service.build_annotations(
-            (("some_author", LONG_MESSAGE),), "example.com"
+        task = service.get_task_for_record(
+            {"comments": [("some_author", LONG_MESSAGE)]}
         )
-        assert annotations == [f"@some_author - {LONG_MESSAGE}"]
+        assert task.annotations.rendered == [f"@some_author - {LONG_MESSAGE}"]
 
-    def test_build_annotations_without_author(self):
+    def test_annotations_without_author(self):
         service = get_mock_service(DumbService)
 
-        annotations = service.build_annotations(
-            ((None, "A note"), ("", "Unattributed comment"))
+        task = service.get_task_for_record(
+            {"comments": [(None, "A note"), ("", "Unattributed comment")]}
         )
-        assert annotations == ["A note"]
+        assert task.annotations.rendered == ["A note"]
+
+    def test_annotations_with_link(self):
+        service = get_mock_service(
+            DumbService, general_overrides={"annotation_links": "true"}
+        )
+
+        task = service.get_task_for_record(
+            {"url": "https://example.com/1", "comments": [("me", "Hello")]}
+        )
+        assert task.annotations.rendered == ["https://example.com/1", "@me - Hello"]
+
+    def test_annotations_are_dumped_as_text(self):
+        service = get_mock_service(DumbService)
+
+        task = service.get_task_for_record({"comments": [("me", "Hello")]})
+        assert task.to_task_data()["annotations"] == ["@me - Hello"]
+
+    def test_annotations_need_the_configuration(self):
+        task = DumbTask(
+            annotations=Annotations(comments=[("me", "Hello")]),
+            udas=DumbUdas(url="https://example.com", type="issue"),
+        )
+        with pytest.raises(PydanticSerializationError, match="general configuration"):
+            task.to_task_data()
 
     def test_api_incompatibility_error(self):
         with (

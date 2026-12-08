@@ -3,6 +3,7 @@ from unittest import mock
 
 import pytest
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.deck import NextcloudDeckClient
 
 from ..base import get_validated_service
@@ -113,7 +114,7 @@ class TestDeckIssue:
     def test_to_taskwarrior(self, service, record):
         record["board"] = {"title": "testboard", "id": 5}
         record["stack"] = {"title": "teststack", "id": 13}
-        record["annotations"] = ["@Lena - testcomment"]
+        record["annotations"] = Annotations(comments=[("Lena", "testcomment")])
 
         expected = {
             "description": "(bw)Is# - check that nextcloud deck integration works",

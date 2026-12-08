@@ -4,6 +4,7 @@ from unittest import mock
 
 import pytest
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.bz import BugzillaService
 
 from ..base import validate
@@ -110,13 +111,13 @@ class TestBugzillaService:
 
     def test_to_taskwarrior(self, service, record):
         record["url"] = "http://path/to/issue/"
-        record["annotations"] = ["Two"]
+        record["annotations"] = Annotations(comments=[(None, "Two")])
 
         expected_output = {
             "description": "(bw)Is#1234567 - This is the issue summary .. http://path/to/issue/",
             "project": record["component"],
             "priority": service.PRIORITY_MAP[record["priority"]],
-            "annotations": record["annotations"],
+            "annotations": ["Two"],
             "bugzillastatus": record["status"],
             "bugzillaurl": record["url"],
             "bugzillasummary": record["summary"],

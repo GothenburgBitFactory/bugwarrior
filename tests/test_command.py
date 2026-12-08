@@ -53,7 +53,7 @@ def yields_one(target_specific_url=False):
             "labels": [],
             "project": "one",
             "type": "issue",
-            "annotations": [],
+            "comments": [],
         }
 
         if target_specific_url:

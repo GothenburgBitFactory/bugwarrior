@@ -3,6 +3,7 @@ from unittest import mock
 
 import pytest
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.kanboard import KanboardService
 
 from ..base import validate
@@ -70,7 +71,7 @@ class TestKanboardService:
 
         annotations = service.annotations(task, url)
 
-        assert annotations == []
+        assert annotations == Annotations(url=url)
         service.client.get_all_comments.assert_not_called()
 
     def test_annotations_some_comments(self, service):
@@ -83,7 +84,7 @@ class TestKanboardService:
         ]
         annotations = service.annotations(task, url)
 
-        assert annotations == ["@a - c1", "@b - c2"]
+        assert annotations == Annotations(comments=[("a", "c1"), ("b", "c2")], url=url)
         service.client.get_all_comments.assert_called_once_with(task_id=1)
 
     def test_to_taskwarrior(self, service):
@@ -97,7 +98,7 @@ class TestKanboardService:
             "title": "mytitle",
             "description": "mydescription",
             "url": "http://path/to/issue",
-            "annotations": ["One", "Two"],
+            "annotations": Annotations(comments=[(None, "One"), (None, "Two")]),
             "tags": ["tag"],
         }
 
@@ -105,7 +106,7 @@ class TestKanboardService:
             "description": "(bw)Is#1 - mytitle .. http://path/to/issue",
             "project": record["project_name"],
             "priority": service.PRIORITY_MAP[record["priority"]],
-            "annotations": record["annotations"],
+            "annotations": ["One", "Two"],
             "tags": record["tags"],
             "due": None,
             "entry": datetime(2015, 6, 13, 20, 30, 46, tzinfo=UTC),

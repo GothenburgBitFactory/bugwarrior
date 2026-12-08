@@ -17,6 +17,7 @@ from pydantic import (
     model_validator,
 )
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.config.schema import Priority as ConfigPriority
 from bugwarrior.description import Description
 
@@ -207,7 +208,7 @@ class Task(BaseModel):
             {key: data[key] for key in self.get_unique_key()}, sort_keys=True
         )
 
-    annotations: list[str] = Field(default_factory=list)
+    annotations: Annotations = Field(default_factory=Annotations)
     description: Description | None = None
     due: Date = None
     end: Date = None

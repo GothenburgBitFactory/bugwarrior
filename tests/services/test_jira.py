@@ -4,6 +4,7 @@ from unittest import mock
 
 import pytest
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.config import validation
 from bugwarrior.config.load import format_config
 from bugwarrior.services.jira import JiraExtraFields, JiraService
@@ -129,14 +130,14 @@ class TestJiraIssue:
 
     def test_to_taskwarrior(self, service, record):
         url = "http://one"
-        record["annotations"] = ["an annotation"]
+        record["annotations"] = Annotations(comments=[(None, "an annotation")])
         record["body"] = "issue body"
 
         expected_output = {
             "description": "(bw)Is#10 - lkjaldsfjaldf .. http://one",
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
-            "annotations": record["annotations"],
+            "annotations": ["an annotation"],
             "due": None,
             "tags": [],
             "entry": datetime(2016, 6, 6, 13, 7, 8, tzinfo=UTC),
@@ -169,13 +170,13 @@ class TestJiraIssue:
             55Z,endDate=2016-09-23T16:08:00.000Z,completeDate=<null>,sequence=2322]"
         ]
         url = "http://one"
-        record["annotations"] = ["an annotation"]
+        record["annotations"] = Annotations(comments=[(None, "an annotation")])
 
         expected_output = {
             "description": "(bw)Is#10 - lkjaldsfjaldf .. http://one",
             "project": PROJECT,
             "priority": (service.PRIORITY_MAP[record["fields"]["priority"]]),
-            "annotations": record["annotations"],
+            "annotations": ["an annotation"],
             "due": datetime(2016, 9, 23, 16, 8, tzinfo=UTC),
             "tags": [],
             "entry": datetime(2016, 6, 6, 13, 7, 8, tzinfo=UTC),
@@ -234,7 +235,7 @@ class TestJiraIssue:
         # The documentation never required the "jira" prefix on these labels.
         with mock.patch("jira.client.JIRA._get_json"):
             service = make_service(extra_fields=["myextra:customfield_10000"])
-        record["annotations"] = []
+        record["annotations"] = Annotations()
         record["body"] = ""
 
         data = service.get_task_for_record(record).to_task_data()

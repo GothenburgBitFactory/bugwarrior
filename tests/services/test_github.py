@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import responses
 
+from bugwarrior.annotations import Annotations
 from bugwarrior.services.github import GithubClient, GithubConfig, GithubService
 
 from ..base import validate
@@ -52,7 +53,7 @@ def issue_record(record):
         "project": "one",
         "namespace": "arbitrary_username",
         "record_type": "issue",
-        "annotations": [],
+        "annotations": Annotations(),
         "truncated_body": "Something",
     }
 

@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 import requests
 
 from bugwarrior import config
+from bugwarrior.annotations import Annotations
 from bugwarrior.description import Description
 from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, String, Task, Udas
@@ -203,7 +204,7 @@ class LinearService(Service):
             priority=self.get_priority(record.get("priority")),
             due=record.get("dueDate"),
             entry=record.get("createdAt"),
-            annotations=[],
+            annotations=Annotations(),
             tags=self.get_tags(record),
             udas=LinearUdas(
                 url=record["url"],
