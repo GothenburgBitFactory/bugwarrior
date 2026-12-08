@@ -155,43 +155,12 @@ class Service(abc.ABC):
         ]
 
     def get_tags_from_labels(
-        self,
-        record: dict[str, Any],
-        labels: list[str],
-        toggle_option: str = "import_labels_as_tags",
-        template_option: str = "label_template",
-        template_variable: str = "label",
+        self, record: dict[str, Any], labels: list[str]
     ) -> list[str]:
         """Transform labels into suitable taskwarrior tags, respecting configuration options."""
-        using_deprecated_parameters = (
-            toggle_option != "import_labels_as_tags"
-            or template_option != "label_template"
-            or template_variable != "label"
-        )
-        if using_deprecated_parameters:
-            log.warning(
-                "Deprecation Warning: Service.get_tags_from_labels's toggle_option, "
-                "template_option, and template_variable parameters are deprecated and "
-                "will be removed in a future API version."
-            )
-
-        if not getattr(self.config, toggle_option):
+        if not self.config.import_labels_as_tags:
             return []
-
-        if not using_deprecated_parameters:
-            return self.render_tags_from_labels(record, labels)
-
-        # deprecated path, to be removed once we remove the deprecated parameters.
-        context = record.copy()
-        label_template = Template(getattr(self.config, template_option))
-        tags = []
-
-        for label in labels:
-            normalized_label = re.sub(r"[^a-zA-Z0-9]", "_", label)
-            context.update({template_variable: normalized_label})
-            tags.append(label_template.render(context))
-
-        return tags
+        return self.render_tags_from_labels(record, labels)
 
     def get_priority(self, value: Any) -> schema.Priority:
         """Map a service priority to a Taskwarrior one, or use default_priority."""
