@@ -7,32 +7,21 @@ import abc
 from collections.abc import Iterable, Iterator
 import logging
 import math
-import os
 import re
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any
 
-import dogpile.cache
 from jinja2 import Template
 from pydantic import ValidationError
 import requests
 
 from bugwarrior.config import schema, secrets
 from bugwarrior.config.validation import raise_template_error
+from bugwarrior.urls import get_processed_url
 
 if TYPE_CHECKING:
     from bugwarrior.task import Task
 
 log = logging.getLogger(__name__)
-
-DOGPILE_CACHE_PATH = os.path.expanduser(
-    "".join([os.getenv("XDG_CACHE_HOME", "~/.cache"), "/dagd-py3.dbm"])
-)
-
-if not os.path.isdir(os.path.dirname(DOGPILE_CACHE_PATH)):
-    os.makedirs(os.path.dirname(DOGPILE_CACHE_PATH))
-CACHE_REGION = dogpile.cache.make_region().configure(
-    "dogpile.cache.dbm", arguments={"filename": DOGPILE_CACHE_PATH}
-)
 
 # MAJOR versions signal a breakage in backwards compatibility between services
 # and previous releases of bugwarrior. That is, services implementing the new
@@ -40,37 +29,6 @@ CACHE_REGION = dogpile.cache.make_region().configure(
 # MINOR versions signal extensions of the spec which enhance future releases of
 # bugwarrior without breaking past releases.
 LATEST_API_VERSION = 2.0
-
-
-class URLShortener:
-    _instance = None
-
-    def __new__(cls, *args: Any, **kwargs: Any) -> Self:
-        if not cls._instance:
-            cls._instance = super().__new__(cls, *args, **kwargs)
-        return cls._instance
-
-    @CACHE_REGION.cache_on_arguments()
-    def shorten(self, url: str) -> str:
-        if not url:
-            return ""
-        base = "https://da.gd/s"
-        return requests.get(base, params={"url": url}).text.strip()
-
-
-def get_processed_url(main_config: schema.MainSectionConfig, url: str) -> str:
-    """Returns a URL with conditional processing.
-
-    If the following config key are set:
-
-    - [general]shorten
-
-    returns a shortened URL; otherwise returns the URL unaltered.
-
-    """
-    if main_config.shorten:
-        return URLShortener().shorten(url)
-    return url
 
 
 class Service(abc.ABC):

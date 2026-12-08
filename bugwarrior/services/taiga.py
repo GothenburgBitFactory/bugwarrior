@@ -7,8 +7,9 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import CACHE_REGION as cache, Client, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
+from bugwarrior.urls import CACHE_REGION as cache
 
 log = logging.getLogger(__name__)
 
