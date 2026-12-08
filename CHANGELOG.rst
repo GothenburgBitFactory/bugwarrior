@@ -4,9 +4,9 @@ Unreleased
 Highlights
 ==========
 - Deprecation of the --interactive flag. All invocations are now interactive. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1204)
-- Service API 2.0. Services implementing the 1.0 API no longer work. See https://bugwarrior.readthedocs.io/en/stable/other-services/api.html#changelog. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1209, https://github.com/GothenburgBitFactory/bugwarrior/pull/1226)
+- Service API 2.0. Services implementing the 1.0 API no longer work. See https://bugwarrior.readthedocs.io/en/stable/other-services/api.html#changelog. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1209, https://github.com/GothenburgBitFactory/bugwarrior/pull/1226, https://github.com/GothenburgBitFactory/bugwarrior/pull/1236)
 - A field template which cannot produce a valid value for its field now reports a configuration error naming the template and the field, instead of writing the rendered string to the record. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1226)
-- Field templates can no longer read the data that a service computed outside of the task, such as ``{{ type }}`` or ``{{ namespace }}`` on GitHub and GitLab. Templates can read the task fields and the UDAs, as documented. (PR_LINK)
+- Field templates can no longer read the data that a service computed outside of the task, such as ``{{ type }}`` or ``{{ namespace }}`` on GitHub and GitLab. Templates can read the task fields and the UDAs, as documented. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1236/)
 
 Dependency Updates
 ==================
