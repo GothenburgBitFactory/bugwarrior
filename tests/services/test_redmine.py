@@ -81,7 +81,7 @@ class TestRedmineIssue:
 
         expected_output = {
             "annotations": [],
-            "project": service.get_project_name(record),
+            "project": service.get_project_name(record["project"]["name"]),
             "priority": "H",
             "redmineduedate": None,
             "redmineassignedto": record["assigned_to"]["name"],

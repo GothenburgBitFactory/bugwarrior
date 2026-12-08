@@ -183,7 +183,7 @@ class GmailService(Service):
     def to_taskwarrior(self, record: dict[str, Any]) -> GmailTask:
         return GmailTask(
             annotations=self.get_annotations(record),
-            entry=self.get_entry(record),
+            entry=self.get_entry(record["internal_date"]),
             tags=[
                 label for label in record["labels"] if label not in self.EXCLUDE_LABELS
             ],
@@ -208,9 +208,9 @@ class GmailService(Service):
     def get_annotations(self, record: dict[str, Any]) -> list[str]:
         return record.get("annotations", [])
 
-    def get_entry(self, record: dict[str, Any]) -> datetime:
+    def get_entry(self, internal_date: str) -> datetime:
         # internal_date is in milliseconds, convert to seconds and create UTC datetime
-        timestamp_seconds = int(record["internal_date"]) / 1000
+        timestamp_seconds = int(internal_date) / 1000
         return datetime.fromtimestamp(timestamp_seconds, tz=UTC)
 
 

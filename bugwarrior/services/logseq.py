@@ -242,13 +242,13 @@ class LogseqService(Service):
 
     # get a list of annotations from the content
     def get_annotations_from_content(
-        self, record: dict[str, Any]
+        self, content: str
     ) -> tuple[list[str], datetime | None, datetime | None]:
         annotations = []
         scheduled_date = None
         deadline_date = None
         in_logbook = False
-        for line in record["content"].split("\n"):
+        for line in content.split("\n"):
             # Ignore things which are only useful within Logseq
             if in_logbook:
                 if line.startswith(":END:"):
@@ -314,7 +314,7 @@ class LogseqService(Service):
 
     def to_taskwarrior(self, record: dict[str, Any]) -> LogseqTask:
         annotations, scheduled_date, deadline_date = self.get_annotations_from_content(
-            record
+            record["content"]
         )
         wait_date = min(
             [d for d in [scheduled_date, deadline_date, self.SOMEDAY] if d is not None]
