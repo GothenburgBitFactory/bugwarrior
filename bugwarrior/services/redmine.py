@@ -161,7 +161,7 @@ class RedMineService(Service):
 
     def to_taskwarrior(self, record: dict[str, Any]) -> RedMineTask:
         return RedMineTask(
-            project=self.get_project_name(record),
+            project=self.get_project_name(record["project"]["name"]),
             annotations=[],
             priority=self.get_priority(record.get("priority", {}).get("name")),
             udas=RedMineUdas(
@@ -187,14 +187,14 @@ class RedMineService(Service):
     def get_issue_url(self, record: dict[str, Any]) -> str:
         return self.config.url + "/issues/" + str(record["id"])
 
-    def get_project_name(self, record: dict[str, Any]) -> str:
+    def get_project_name(self, name: str) -> str:
         if self.config.project_name:
             return self.config.project_name
         # TODO: It would be nice to use the project slug (if the Redmine
         # instance supports it), but this would require (1) an API call
         # to get the list of projects, and then a look up between the
         # project ID contained in record and the list of projects.
-        return re.sub(r"[^a-zA-Z0-9]", "", record["project"]["name"]).lower()
+        return re.sub(r"[^a-zA-Z0-9]", "", name).lower()
 
     def get_default_description(self, record: dict[str, Any]) -> str:
         return self.build_default_description(
