@@ -624,18 +624,15 @@ class GitlabService(Service):
             log.debug(" Pruned down to %i todos.", len(todos_filtered))
             yield from self._get_todo_objs(todos_filtered)
 
-    def get_type_priority(self, record: dict[str, Any]) -> config.Priority:
-        """Return the default priority option that matches the type of the record."""
+    def get_type_priority(self, record_type: str) -> config.Priority:
+        """Return the default priority option that matches the record type."""
         default_priority_map = {
             "todo": self.config.default_todo_priority,
             "merge_request": self.config.default_mr_priority,
             "issue": self.config.default_issue_priority,
         }
 
-        type_str = record["record_type"]
-        default_priority = self.config.default_priority
-
-        return default_priority_map.get(type_str, default_priority)
+        return default_priority_map.get(record_type, self.config.default_priority)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> GitlabTask:
         author = record["author"]
@@ -652,7 +649,7 @@ class GitlabService(Service):
         weight = record.get("weight")
         iteration = record.get("iteration")
         number = record["id"] if record["record_type"] == "todo" else record["iid"]
-        priority = self.get_type_priority(record)
+        priority = self.get_type_priority(record["record_type"])
         title = self.get_title(record)
         description = (
             record["body"]
