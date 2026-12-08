@@ -75,6 +75,14 @@ class TestService:
         )
         assert annotations == [f"@some_author - {LONG_MESSAGE}"]
 
+    def test_build_annotations_without_author(self):
+        service = get_mock_service(DumbService)
+
+        annotations = service.build_annotations(
+            ((None, "A note"), ("", "Unattributed comment"))
+        )
+        assert annotations == ["A note"]
+
     def test_api_incompatibility_error(self):
         with (
             unittest.mock.patch.object(

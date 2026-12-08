@@ -20,6 +20,7 @@ Service-Specific Changes
 - azuredevops: A work item with no priority now leaves ``adopriority`` empty. It was previously filled from ``default_priority``, which wrote "M" or "H" into a UDA declared numeric. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1226)
 - bugzilla: ``bugzillaneedinfo`` and ``bugzillaassignedon`` are now always written to the record. They were previously left out when empty, so a date written on an earlier run stayed there after the flag was gone. It is now cleared. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1226)
 - jira: ``jiracreatedts`` is no longer declared. It has never been populated. The creation timestamp goes to the ``entry`` core attribute. To record it in a UDA, use ``extra_fields = jiracreatedts:created`` and declare the UDA in Taskwarrior as you would for any other extra field. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1226)
+- logseq: Annotations now follow the ``annotation_comments``, ``annotation_length``, ``annotation_newlines`` and ``annotation_links`` options, like the other services. Empty lines are no longer written as annotations. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1236/)
 - logseq: ``logseqdone`` is no longer declared. It has never been populated. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1226)
 - redmine: spent and estimated hours are converted to a duration directly, instead of running ``task calc`` once per issue. (https://github.com/GothenburgBitFactory/bugwarrior/pull/1226)
 

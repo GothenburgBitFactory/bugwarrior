@@ -61,3 +61,5 @@ v2.0
   the title, url, number and kind of the task. Bugwarrior formats it with the
   general configuration. A ``Task`` does not accept a plain string. Removed
   ``Service.get_default_description`` and ``Service.build_default_description``.
+- ``Service.build_annotations`` accepts an author of ``None`` for a note that
+  has no author. Bugwarrior writes that note without the ``@author -`` prefix.

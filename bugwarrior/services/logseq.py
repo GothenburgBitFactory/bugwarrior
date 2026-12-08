@@ -330,7 +330,9 @@ class LogseqService(Service):
             description=description,
             project=record["graph"],
             priority=self.get_priority(record.get("priority")),
-            annotations=annotations,
+            annotations=self.build_annotations(
+                [(None, line) for line in annotations], self.get_url(record)
+            ),
             tags=self.get_tags_from_labels(record, self.get_tags_from_content(record)),
             due=deadline_date,
             scheduled=scheduled_date,

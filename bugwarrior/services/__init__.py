@@ -117,11 +117,13 @@ class Service(abc.ABC):
         return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
     def build_annotations(
-        self, annotations: Iterable[tuple[str, str]], url: str | None = None
+        self, annotations: Iterable[tuple[str | None, str]], url: str | None = None
     ) -> list[str]:
         """Format annotations, respecting configuration values.
 
-        :param `annotations`: Comments from service.
+        :param `annotations`: (author, message) pairs from the service. An
+            author of None marks a note that has no author. Bugwarrior writes
+            that note without the "@author - " prefix.
         :param `url`: Url to prepend to the annotations.
         """
         final = []
@@ -130,7 +132,9 @@ class Service(abc.ABC):
         if self.main_config.annotation_comments:
             for author, message in annotations:
                 message = message.strip()
-                if not message or not author:
+                # An empty author is a comment that the service could not
+                # attribute, and bugwarrior has always left those out.
+                if not message or author == "":
                     continue
 
                 if not self.main_config.annotation_newlines:
@@ -142,7 +146,7 @@ class Service(abc.ABC):
                         message[:annotation_length],
                         "..." if len(message) > annotation_length else "",
                     )
-                final.append(f"@{author} - {message}")
+                final.append(message if author is None else f"@{author} - {message}")
         return final
 
     def _apply_templates(self, task: "Task") -> None:

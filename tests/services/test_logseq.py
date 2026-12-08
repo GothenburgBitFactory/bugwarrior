@@ -138,6 +138,20 @@ class TestLogseqIssue:
         actual = to_taskwarrior(service, record | added_fields).to_task_data()
         assert actual["status"] == "pending"
 
+    def test_to_taskwarrior_annotations(self, service, record, added_fields):
+        record["content"] = (
+            "TODO test task with notes\n"
+            "A short note\n"
+            "\n"
+            "A note that is longer than the annotation length of the configuration"
+        )
+        record["marker"] = "TODO"
+        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        assert actual["annotations"] == [
+            "A short note",
+            "A note that is longer than the annotation len...",
+        ]
+
     def test_to_taskwarrior_waiting(self, service, record, added_fields):
         record["content"] = "WAITING test task in waiting state\n"
         record["marker"] = "WAITING"
