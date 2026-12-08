@@ -4,7 +4,7 @@ import responses
 from bugwarrior.annotations import Annotations
 from bugwarrior.services.bitbucket import BitbucketService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = BitbucketService
 
@@ -47,8 +47,9 @@ class TestBitbucketIssue:
             "bitbucketurl": record["url"],
             "bitbucketid": record["id"],
             "bitbuckettitle": record["title"],
+            "tags": [],
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -112,7 +113,7 @@ class TestBitbucketIssue:
             "project": "somerepo",
         }
 
-        assert issue.to_task_data() == expected_issue
+        assert format_task(service, issue) == expected_issue
 
         expected_pr = {
             "annotations": ["@nobody - Some comment."],
@@ -125,7 +126,7 @@ class TestBitbucketIssue:
             "project": "somerepo",
         }
 
-        assert pr.to_task_data() == expected_pr
+        assert format_task(service, pr) == expected_pr
 
     def test_get_owner(self, service):
         issue = {"title": "Foobar", "assignee": {"username": "tintin"}}

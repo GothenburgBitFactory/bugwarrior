@@ -7,7 +7,7 @@ from bugwarrior.annotations import Annotations
 from bugwarrior.services.github import GithubClient, GithubConfig, GithubService
 
 from ..base import validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 IGNORABLE = {"user": {"login": "cibot"}, "body": "Ignore this comment."}
 
@@ -87,7 +87,7 @@ class TestGithubIssue:
             "tags": [],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
     def test_to_taskwarrior(self, make_service, record, issue_record):
         service = make_service(import_labels_as_tags=True)
@@ -114,7 +114,7 @@ class TestGithubIssue:
             "githubnamespace": "arbitrary_username",
             "githubstate": "closed",
         }
-        actual_output = to_taskwarrior(service, issue_record).to_task_data()
+        actual_output = to_task_data(service, issue_record)
 
         assert actual_output == expected_output
 
@@ -172,7 +172,7 @@ class TestGithubIssue:
             "tags": [],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
 
 class TestGithubIssueQuery:
@@ -225,7 +225,7 @@ class TestGithubIssueQuery:
             "tags": [],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
 
 class TestGithubService:

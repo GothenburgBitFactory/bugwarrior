@@ -6,7 +6,7 @@ import responses
 from bugwarrior.services.clickup import ClickupClient, ClickupService
 
 from ..base import get_validated_service, validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 
 @pytest.fixture
@@ -196,8 +196,9 @@ class TestClickupIssue:
             "clickupfolder": record["folder"]["id"],
             "clickupspace": record["space"]["id"],
             "clickupname": record["name"],
+            "tags": [],
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -232,4 +233,4 @@ class TestClickupIssue:
             "clickupname": record["name"],
         }
 
-        assert task.to_task_data() == expected_output
+        assert format_task(service, task) == expected_output

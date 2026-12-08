@@ -7,7 +7,7 @@ from bugwarrior.annotations import Annotations
 from bugwarrior.services.deck import NextcloudDeckClient
 
 from ..base import get_validated_service
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 
 @pytest.fixture
@@ -135,7 +135,7 @@ class TestDeckIssue:
             "project": "testboard",
             "tags": ["Later"],
         }
-        actual = to_taskwarrior(service, record).to_task_data()
+        actual = to_task_data(service, record)
 
         assert actual == expected
 
@@ -162,7 +162,7 @@ class TestDeckIssue:
             "tags": ["Later"],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
     def test_get_owner(self, config, record, make_service):
         config["myservice"]["only_if_assigned"] = "rainbow"

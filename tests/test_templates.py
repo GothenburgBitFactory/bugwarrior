@@ -1,11 +1,14 @@
 import pytest
 
 from bugwarrior.config.validation import TemplateError
+from bugwarrior.description import Description
+from bugwarrior.formatter import TaskFormatter
 
-from .base import DumbService, DumbTask, DumbUdas, text_description
+from .base import DumbService, DumbTask, DumbUdas
 from .services.base import get_mock_service
 
-DEFAULT_DESCRIPTION = "Construct Library on Terminus"
+DEFAULT_TITLE = "Construct Library on Terminus"
+DEFAULT_DESCRIPTION = f"(bw)Is# - {DEFAULT_TITLE}"
 
 
 @pytest.fixture
@@ -13,7 +16,7 @@ def task():
     return DumbTask(
         project="end_of_empire",
         priority="H",
-        description=text_description(DEFAULT_DESCRIPTION),
+        description=Description(title=DEFAULT_TITLE),
         udas=DumbUdas(url="http://example.com", type="issue"),
     )
 
@@ -31,14 +34,12 @@ def expected():
 
 
 @pytest.fixture
-def synchronize(monkeypatch, task):
+def synchronize(task):
     """
-    Return a callable mapping a record with the given templates applied.
+    Return a callable formatting the task with the given templates applied.
 
-    The mapped task is fixed, so that each test only sees what the templates
-    changed.
+    The task is fixed, so that each test only sees what the templates changed.
     """
-    monkeypatch.setattr(DumbService, "to_taskwarrior", lambda self, record: task)
 
     def run(templates=None, add_tags=None):
         overrides = {
@@ -49,7 +50,8 @@ def synchronize(monkeypatch, task):
             overrides["add_tags"] = add_tags
 
         service = get_mock_service(DumbService, overrides)
-        return service.get_task_for_record({}).to_task_data()
+        formatter = TaskFormatter(service.main_config, service.config)
+        return formatter.format_task(task).to_task_data()
 
     return run
 

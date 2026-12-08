@@ -15,17 +15,6 @@ from bugwarrior.task import String, Task, Udas
 from .services.base import get_mock_service
 
 
-def text_description(text: str) -> Description:
-    """Return a description that renders as the given text.
-
-    A test which builds a task by hand uses it to skip the formatting, the way
-    a description_template does.
-    """
-    description = Description()
-    description._override = text
-    return description
-
-
 class DumbConfig(config.ServiceConfig):
     service: typing.Literal["test"] = "test"
     KEYRING_SERVICE = "test://"

@@ -8,7 +8,7 @@ from bugwarrior.annotations import Annotations
 from bugwarrior.services.bz import BugzillaService
 
 from ..base import validate
-from .base import get_mock_service, to_taskwarrior
+from .base import format_task, get_mock_service, to_task_data
 
 SERVICE_CONFIG = {
     "service": "bugzilla",
@@ -126,8 +126,9 @@ class TestBugzillaService:
             "bugzillacomponent": record["component"],
             "bugzillaneedinfo": None,
             "bugzillaassignedon": None,
+            "tags": [],
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -153,7 +154,7 @@ class TestBugzillaService:
             "project": "Something",
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
     def test_only_if_assigned(self, make_service):
         service = make_service(only_if_assigned="hello")
@@ -203,7 +204,7 @@ class TestBugzillaService:
             "project": "Something",
         }
 
-        assert next(issues).to_task_data() == expected
+        assert format_task(service, next(issues)) == expected
 
         # Only one issue is assigned.
         with pytest.raises(StopIteration):
@@ -238,8 +239,8 @@ class TestBugzillaService:
 
         issues = service.issues()
 
-        assert next(issues).to_task_data()["bugzillabugid"] in [1234567, 1234568]
-        assert next(issues).to_task_data()["bugzillabugid"] in [1234567, 1234568]
+        assert format_task(service, next(issues))["bugzillabugid"] in [1234567, 1234568]
+        assert format_task(service, next(issues))["bugzillabugid"] in [1234567, 1234568]
         # Only two issues are assigned to the user or unassigned.
         with pytest.raises(StopIteration):
             next(issues)

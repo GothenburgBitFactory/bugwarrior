@@ -7,7 +7,7 @@ import responses
 from bugwarrior.services.linear import LinearService
 
 from ..base import validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 RESPONSE = json.loads(
     """
@@ -173,7 +173,7 @@ class TestLinearIssue:
             "linearclosed": closed_timestamp,
         }
 
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
         assert actual_output == expected_output
 
         record = RESPONSE["data"]["issues"]["nodes"][1]
@@ -202,7 +202,7 @@ class TestLinearIssue:
             "linearclosed": None,
         }
 
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
         assert actual_output == expected_output
 
     def test_issues(self, service):
@@ -231,7 +231,7 @@ class TestLinearIssue:
             "project": "prj",
             "tags": [],
         }
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
     # Linear priority integers must map onto taskwarrior's H/M/L buckets,
     # with "No priority" (0) falling back to the service-wide default.
@@ -247,7 +247,7 @@ class TestLinearIssue:
     )
     def test_priority_mapping(self, service, linear_priority, expected):
         record = {**RESPONSE["data"]["issues"]["nodes"][0], "priority": linear_priority}
-        task_data = to_taskwarrior(service, record).to_task_data()
+        task_data = to_task_data(service, record)
         assert task_data["priority"] == expected
 
     def test_priority_missing(self, service):
@@ -258,7 +258,7 @@ class TestLinearIssue:
             for k, v in RESPONSE["data"]["issues"]["nodes"][0].items()
             if k != "priority"
         }
-        task_data = to_taskwarrior(service, record).to_task_data()
+        task_data = to_task_data(service, record)
         assert task_data["priority"] == "M"
 
     def test_issues_paginates(self, service, mock_api):

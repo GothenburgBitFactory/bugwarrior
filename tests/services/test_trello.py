@@ -7,7 +7,7 @@ from bugwarrior.config.schema import MainSectionConfig
 from bugwarrior.services.trello import TrelloConfig, TrelloService
 
 from ..base import get_validated_service, validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CONFIG = {"service": "trello", "api_key": "XXXX", "token": "YYYY"}
 
@@ -56,14 +56,12 @@ class TestTrelloIssue:
         expected_desc = (
             "(bw)#42 - So long, and thanks for all the .. https://trello.com/c/AAaaBBbb"
         )
-        assert expected_desc == to_taskwarrior(service, record).description.rendered
+        assert expected_desc == to_task_data(service, record)["description"]
 
     def test_to_taskwarrior__project(self, service, record):
         """By default, the project is the board name"""
         expected_project = "Hyperspatial express route"
-        assert expected_project == to_taskwarrior(service, record).to_task_data().get(
-            "project", None
-        )
+        assert expected_project == to_task_data(service, record).get("project", None)
 
 
 @pytest.fixture
@@ -231,7 +229,7 @@ class TestTrelloService:
             "annotations": ["@luidgi - Preums", "@mario - Deuz"],
             "tags": [],
         }
-        actual = next(issues).to_task_data()
+        actual = format_task(service, next(issues))
         assert expected == actual
 
     def test_validate_config(self, config):

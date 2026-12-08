@@ -3,7 +3,7 @@ import pytest
 from bugwarrior.annotations import Annotations
 from bugwarrior.services.phab import PhabricatorService
 
-from .base import to_taskwarrior
+from .base import to_task_data
 
 SERVICE_CLASS = PhabricatorService
 
@@ -35,8 +35,9 @@ class TestPhabricatorIssue:
             "project": "PHROJECT",
             "priority": "M",
             "annotations": [],
+            "tags": [],
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 

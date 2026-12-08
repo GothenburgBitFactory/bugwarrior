@@ -6,7 +6,7 @@ import responses
 from bugwarrior.annotations import Annotations
 from bugwarrior.services.gerrit import GerritService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = GerritService
 
@@ -65,7 +65,7 @@ class TestGerritIssue:
             return make_service()
 
     def test_to_taskwarrior(self, service, record, computed):
-        actual = to_taskwarrior(service, record | computed).to_task_data()
+        actual = to_task_data(service, record | computed)
         expected = {
             "description": "(bw)PR#1 - this is a title .. https://one.com/#/c/1/",
             "annotations": [],
@@ -102,7 +102,7 @@ class TestGerritIssue:
             "tags": [],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
     @responses.activate
     def test_issues(self, service, record):
@@ -129,4 +129,4 @@ class TestGerritIssue:
             "tags": [],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

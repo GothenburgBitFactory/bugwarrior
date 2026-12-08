@@ -169,47 +169,16 @@ class Udas(BaseModel):
         }
 
 
-class Task(BaseModel):
-    """A typed Taskwarrior record.
+class BaseTask(BaseModel):
+    """The Taskwarrior fields that every task holds.
 
-    The Taskwarrior fields that services currently set are declared here. A
-    service adds its own UDAs by subclassing Task and replacing the "udas" field
-    with its own Udas model.
+    A service builds a Task, and bugwarrior formats it into a FormattedTask.
+    Both share these fields. They differ only in the description and the
+    annotations.
     """
 
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
-    @classmethod
-    def get_udas_model(cls) -> type[Udas]:
-        return cast(type[Udas], cls.model_fields["udas"].annotation)
-
-    @classmethod
-    def serialize(cls) -> dict[str, dict[str, str]]:
-        return cls.get_udas_model().serialize()
-
-    @classmethod
-    def get_unique_key(cls) -> tuple[str, ...]:
-        return cls.get_udas_model()._taskwarrior_unique_key()
-
-    def to_task_data(self) -> dict[str, Any]:
-        """Return a flat dictionary suitable for Taskwarrior synchronization.
-
-        Core attributes are written only when they were set. Every UDA is
-        written. A Taskwarrior record is flat, so the UDAs leave the nested
-        model and sit next to the core attributes.
-        """
-        data = self.model_dump(exclude={"udas"}, exclude_unset=True)
-        data.update(self.udas.to_task_data())
-        return data
-
-    def unique_identifier(self) -> str:
-        data = self.to_task_data()
-        return json.dumps(
-            {key: data[key] for key in self.get_unique_key()}, sort_keys=True
-        )
-
-    annotations: Annotations = Field(default_factory=Annotations)
-    description: Description | None = None
     due: Date = None
     end: Date = None
     entry: Date = None
@@ -223,3 +192,57 @@ class Task(BaseModel):
 
     #: The service's :class:`Udas` subclass.
     udas: Udas
+
+    def unique_identifier(self) -> str:
+        data = self.udas.to_task_data()
+        return json.dumps(
+            {key: data[key] for key in self.udas._taskwarrior_unique_key()},
+            sort_keys=True,
+        )
+
+
+class Task(BaseTask):
+    """A typed Taskwarrior record, as a service maps it.
+
+    The Taskwarrior fields that services currently set are declared here. A
+    service adds its own UDAs by subclassing Task and replacing the "udas" field
+    with its own Udas model. The description and the annotations hold their
+    parts, and TaskFormatter turns them into text.
+    """
+
+    @classmethod
+    def get_udas_model(cls) -> type[Udas]:
+        return cast(type[Udas], cls.model_fields["udas"].annotation)
+
+    @classmethod
+    def serialize(cls) -> dict[str, dict[str, str]]:
+        return cls.get_udas_model().serialize()
+
+    @classmethod
+    def get_unique_key(cls) -> tuple[str, ...]:
+        return cls.get_udas_model()._taskwarrior_unique_key()
+
+    annotations: Annotations = Field(default_factory=Annotations)
+    description: Description | None = None
+
+
+class FormattedTask(BaseTask):
+    """A task as bugwarrior writes it to Taskwarrior.
+
+    TaskFormatter builds it from a Task. The description and the annotations
+    are text, and the "udas" field holds the Udas of the service.
+    """
+
+    annotations: list[str] = Field(default_factory=list)
+    description: String = None
+
+    def to_task_data(self) -> dict[str, Any]:
+        """Return a flat dictionary suitable for Taskwarrior synchronization.
+
+        Core attributes are written only when they were set. Every UDA is
+        written. A Taskwarrior record is flat, so the UDAs leave the nested
+        model and sit next to the core attributes.
+        """
+        data = self.model_dump(exclude={"udas"}, exclude_unset=True)
+        data.update(self.udas.to_task_data())
+        return data

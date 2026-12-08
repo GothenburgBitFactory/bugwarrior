@@ -7,7 +7,7 @@ from bugwarrior.annotations import Annotations
 from bugwarrior.services.pivotaltracker import PivotalTrackerService
 
 from ..base import validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 PROJECT = {
     "account_id": 100,
@@ -276,7 +276,7 @@ class TestPivotalTrackerIssue:
             "project": "death_star",
             "tags": ["look_sir_metal"],
         }
-        actual_output = to_taskwarrior(service, {**STORY, **COMPUTED}).to_task_data()
+        actual_output = to_task_data(service, {**STORY, **COMPUTED})
         assert actual_output == expected_output
 
     def test_issues(self, service):
@@ -308,4 +308,4 @@ class TestPivotalTrackerIssue:
             "project": "death_star",
             "tags": ["look_sir_metal"],
         }
-        assert story.to_task_data() == expected
+        assert format_task(service, story) == expected

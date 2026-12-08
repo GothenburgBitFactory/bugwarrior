@@ -9,7 +9,7 @@ from bugwarrior.config import validation
 from bugwarrior.config.load import format_config
 from bugwarrior.services.jira import JiraExtraFields, JiraService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = JiraService
 
@@ -159,7 +159,7 @@ class TestJiraIssue:
             return url
 
         with mock.patch.object(service, "get_url", side_effect=get_url):
-            actual_output = to_taskwarrior(service, record).to_task_data()
+            actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -198,7 +198,7 @@ class TestJiraIssue:
             return url
 
         with mock.patch.object(service, "get_url", side_effect=get_url):
-            actual_output = to_taskwarrior(service, record).to_task_data()
+            actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -229,7 +229,7 @@ class TestJiraIssue:
             "tags": [],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
     def test_extra_field_label_is_not_prefixed(self, make_service, record):
         # The documentation never required the "jira" prefix on these labels.
@@ -238,7 +238,7 @@ class TestJiraIssue:
         record["annotations"] = Annotations()
         record["body"] = ""
 
-        data = service.get_task_for_record(record).to_task_data()
+        data = to_task_data(service, record)
 
         assert data["myextra"] == "foo"
         assert "jiramyextra" not in data

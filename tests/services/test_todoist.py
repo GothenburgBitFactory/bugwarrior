@@ -14,7 +14,7 @@ from todoist_api_python.models import (
 
 from bugwarrior.services.todoist import TodoistClient, TodoistService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = TodoistService
 
@@ -138,7 +138,7 @@ class TestTodoistIssue:
             "todoistparentid": None,
         }
 
-        actual = to_taskwarrior(service, record | computed).to_task_data()
+        actual = to_task_data(service, record | computed)
 
         assert actual == expected
 
@@ -146,22 +146,22 @@ class TestTodoistIssue:
         # Test lables when `import_labels_as_tags` is enabled
         overrides = {"import_labels_as_tags": "True"}
         service = make_service(**overrides)
-        actual = to_taskwarrior(service, record | computed).to_task_data()
+        actual = to_task_data(service, record | computed)
         assert actual.get("tags") == ["TESTLABEL"]
 
     def test_to_taskwarrior_task_with_low_priority(self, service, record, computed):
         # Test with priority set to lowest (1 in the API, which is P4 on the Todoist UI)
         record["priority"] = 1
-        actual = to_taskwarrior(service, record | computed).to_task_data()
+        actual = to_task_data(service, record | computed)
         assert actual.get("priority") is None
 
     def test_to_taskwarrior_subtask(self, service, record, computed):
         # subtasks have a parent id
         record["parent_id"] = "1212121212121212"
-        actual = to_taskwarrior(service, record | computed).to_task_data()
+        actual = to_task_data(service, record | computed)
         assert actual.get("todoistparentid") == "1212121212121212"
         assert (
-            to_taskwarrior(service, record | computed).description.rendered
+            to_task_data(service, record | computed)["description"]
             == "(bw)Subtask ##1111111111111111"
             " - TESTTASK .."
             " https://app.todoist.com/app/task/testtask-1111111111111111"
@@ -199,4 +199,4 @@ class TestTodoistIssue:
             "todoistparentid": None,
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

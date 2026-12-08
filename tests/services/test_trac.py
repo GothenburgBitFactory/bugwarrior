@@ -3,7 +3,7 @@ import pytest
 from bugwarrior.annotations import Annotations
 from bugwarrior.services.trac import TracService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = TracService
 
@@ -69,8 +69,9 @@ class TestTracIssue:
             "tracsummary": record["summary"],
             "tracnumber": record["number"],
             "traccomponent": record["component"],
+            "tags": [],
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -89,4 +90,4 @@ class TestTracIssue:
             "traccomponent": "testcomponent",
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

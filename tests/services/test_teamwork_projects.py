@@ -6,7 +6,7 @@ import responses
 from bugwarrior.annotations import Annotations
 from bugwarrior.services.teamwork_projects import TeamworkService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = TeamworkService
 
@@ -113,8 +113,9 @@ class TestTeamworkIssue:
             "teamwork_status": "Open",
             "teamwork_id": int(data["id"]),
             "annotations": ["@Greg McCoy - Test comment", "@Bob Test - testing"],
+            "tags": [],
         }
-        actual_output = to_taskwarrior(service, data).to_task_data()
+        actual_output = to_task_data(service, data)
         assert actual_output == expected_data
 
     @responses.activate
@@ -142,4 +143,4 @@ class TestTeamworkIssue:
             "teamwork_id": int(data["id"]),
             "annotations": ["@Demo User - A test comment"],
         }
-        assert task.to_task_data() == expected_data
+        assert format_task(service, task) == expected_data

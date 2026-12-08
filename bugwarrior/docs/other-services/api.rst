@@ -48,7 +48,8 @@ v2.0
   the string carries no timezone.
 - Added ``Service.TASK_SCHEMA``, naming the ``Task`` subclass a service maps to.
 - Added ``Service.get_task_for_record(record)``, which maps a record to a
-  ``Task`` and applies the user's templates. ``Service.issues()`` now yields
+  ``Task``. Bugwarrior applies the user's templates to each task that
+  ``Service.issues()`` yields. ``Service.issues()`` now yields
   those tasks rather than ``Issue`` objects.
 - Removed the type parameter from ``Service``. Subclasses declare
   ``class MyService(Service)`` rather than ``class MyService(Service[MyIssue])``.

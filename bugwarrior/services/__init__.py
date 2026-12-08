@@ -11,12 +11,9 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from jinja2 import Template
-from pydantic import ValidationError
 import requests
 
 from bugwarrior.config import schema, secrets
-from bugwarrior.config.validation import raise_template_error
-from bugwarrior.description import Description
 
 if TYPE_CHECKING:
     from bugwarrior.task import Task
@@ -115,58 +112,20 @@ class Service(abc.ABC):
         """Map a service priority to a Taskwarrior one, or use default_priority."""
         return self.PRIORITY_MAP.get(value, self.config.default_priority)
 
-    def _apply_templates(self, task: "Task") -> None:
-        """Render the user's field and tag templates onto a mapped task.
-
-        A field template replaces what the service mapped, and added tags are
-        appended. A template can use the fields of the task, including the
-        default description.
-        """
-        context = {
-            **task.to_task_data(),
-            # to_task_data leaves out the fields the service never set,
-            # so a service which assigns no tags emits no "tags". Add the list
-            # back, so that every template can use "tags".
-            "tags": task.tags,
-        }
-        for field, template in self.config.templates.items():
-            value = Template(template).render(context)
-            if field == "description":
-                # The template replaces the formatted description as is.
-                task.description = task.description or Description()
-                task.description._override = value
-                continue
-            try:
-                setattr(task, field, value)
-            except ValidationError as e:
-                raise_template_error(self.config.target, field, template, value, e)
-
-        added_tags = [
-            tag
-            for tag_template in self.config.add_tags
-            if (tag := Template(tag_template).render(context))
-        ]
-        # Assign so model_dump(exclude_unset=True) includes configured tags.
-        task.tags = [*task.tags, *added_tags]
-
     def get_task_for_record(self, record: dict[str, Any]) -> "Task":
-        """Map a foreign record to a task and apply the user's templates.
+        """Map a foreign record to a task.
 
         :param `record`: Foreign record.
         """
-        task = self.to_taskwarrior(record)
-        if task.description is not None:
-            task.description._main_config = self.main_config
-        task.annotations._main_config = self.main_config
-        self._apply_templates(task)
-        return task
+        return self.to_taskwarrior(record)
 
     @abc.abstractmethod
     def issues(self) -> Iterator["Task"]:
         """Yield a task for each issue held by a remote service.
 
         Fetch foreign records and pass each through :meth:`get_task_for_record`,
-        which maps it to a Task and applies the user's templates.
+        which maps it to a Task. Bugwarrior then formats each task and applies
+        the user's templates.
         """
         raise NotImplementedError()
 

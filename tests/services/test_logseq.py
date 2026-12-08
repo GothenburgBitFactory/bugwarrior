@@ -5,7 +5,7 @@ import pytest
 
 from bugwarrior.services.logseq import LogseqClient, LogseqService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = LogseqService
 
@@ -113,7 +113,7 @@ class TestLogseqIssue:
             "logseqpage": "TestPageTitle",
         }
 
-        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        actual = to_task_data(service, record | added_fields)
 
         assert actual == expected
 
@@ -122,20 +122,20 @@ class TestLogseqIssue:
         # otherwise be stored as the string "7146.000000" and break the
         # unique key across syncs.
         record["id"] = float(record["id"])
-        actual = to_taskwarrior(service, record | added_fields)
+        actual = service.to_taskwarrior(record | added_fields)
 
         assert actual.udas.id == "7146"
 
     def test_to_taskwarrior_with_tags(self, make_service, record, added_fields):
         overrides = {"import_labels_as_tags": "True"}
         service = make_service(**overrides)
-        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        actual = to_task_data(service, record | added_fields)
         assert actual["tags"] == ["Testtagone", "TestTagTwo", "TestTagThree"]
 
     def test_to_taskwarrior_todo(self, service, record, added_fields):
         record["content"] = "TODO test task in todo state\n"
         record["marker"] = "TODO"
-        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        actual = to_task_data(service, record | added_fields)
         assert actual["status"] == "pending"
 
     def test_to_taskwarrior_annotations(self, service, record, added_fields):
@@ -146,7 +146,7 @@ class TestLogseqIssue:
             "A note that is longer than the annotation length of the configuration"
         )
         record["marker"] = "TODO"
-        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        actual = to_task_data(service, record | added_fields)
         assert actual["annotations"] == [
             "A short note",
             "A note that is longer than the annotation len...",
@@ -155,7 +155,7 @@ class TestLogseqIssue:
     def test_to_taskwarrior_waiting(self, service, record, added_fields):
         record["content"] = "WAITING test task in waiting state\n"
         record["marker"] = "WAITING"
-        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        actual = to_task_data(service, record | added_fields)
         assert actual["status"] == "pending"
         assert actual["wait"] == LogseqService.SOMEDAY
 
@@ -166,7 +166,7 @@ class TestLogseqIssue:
             "DEADLINE: <2025-07-31 Thu 12:30>"
         )
 
-        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        actual = to_task_data(service, record | added_fields)
 
         scheduled = datetime.datetime(year=2025, month=7, day=1, hour=12, minute=30)
         deadline = datetime.datetime(year=2025, month=7, day=31, hour=12, minute=30)
@@ -182,7 +182,7 @@ class TestLogseqIssue:
             "DEADLINE: <2025-07-31 Thu .+1d>"
         )
 
-        actual = to_taskwarrior(service, record | added_fields).to_task_data()
+        actual = to_task_data(service, record | added_fields)
 
         scheduled = datetime.datetime(year=2025, month=7, day=1, hour=12, minute=30)
         deadline = datetime.datetime(year=2025, month=7, day=31)
@@ -222,4 +222,4 @@ class TestLogseqIssue:
             "logseqpage": "Jul 1st, 2025",
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

@@ -7,7 +7,7 @@ from bugwarrior.annotations import Annotations
 from bugwarrior.services.gitlab import GitlabClient, GitlabService
 
 from ..base import get_validated_service, validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 CREATED = (datetime.now(UTC) - timedelta(hours=1)).replace(microsecond=0)
 UPDATED = datetime.now(UTC).replace(microsecond=0)
@@ -687,7 +687,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = to_taskwarrior(service, issue_record).to_task_data()
+        actual_output = to_task_data(service, issue_record)
 
         assert actual_output == expected_output
 
@@ -721,7 +721,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = to_taskwarrior(service, issue_record).to_task_data()
+        actual_output = to_task_data(service, issue_record)
 
         assert actual_output == expected_output
 
@@ -758,7 +758,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": None,  # Currently not parsed for ToDos
         }
-        actual_output = to_taskwarrior(service, todo_record).to_task_data()
+        actual_output = to_task_data(service, todo_record)
 
         assert actual_output == expected_output
 
@@ -793,7 +793,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = to_taskwarrior(service, mr_record).to_task_data()
+        actual_output = to_task_data(service, mr_record)
 
         assert actual_output == expected_output
 
@@ -827,7 +827,7 @@ class TestGitlabIssue:
             "gitlabnamespace": "arbitrary_namespace",
             "gitlabweight": 3,
         }
-        actual_output = to_taskwarrior(service, issue_record).to_task_data()
+        actual_output = to_task_data(service, issue_record)
 
         assert actual_output == expected_output
 
@@ -881,7 +881,7 @@ class TestGitlabIssue:
             "project": "arbitrary_username/project",
             "tags": [],
         }
-        assert gitlab_issue.to_task_data() == expected
+        assert format_task(service, gitlab_issue) == expected
 
     @responses.activate
     def test_mrs_from_query(self, mr, make_service):
@@ -939,7 +939,7 @@ class TestGitlabIssue:
             "project": "arbitrary_username/project",
             "tags": [],
         }
-        assert gitlab_mr.to_task_data() == expected
+        assert format_task(service, gitlab_mr) == expected
 
     @responses.activate
     def test_todos_from_query(self, todo, make_service):
@@ -1003,7 +1003,7 @@ class TestGitlabIssue:
             "project": "project",
             "tags": [],
         }
-        assert gitlab_todo.to_task_data() == expected
+        assert format_task(service, gitlab_todo) == expected
 
         overrides = {
             "include_issues": "false",
@@ -1014,7 +1014,7 @@ class TestGitlabIssue:
         }
         service = make_service(**overrides)
         gitlab_todo = next(service.issues())
-        assert gitlab_todo.to_task_data() == expected
+        assert format_task(service, gitlab_todo) == expected
 
     @responses.activate
     def test_issues(self, service, issue):
@@ -1071,7 +1071,7 @@ class TestGitlabIssue:
             "tags": [],
         }
 
-        assert gitlab_issue.to_task_data() == expected
+        assert format_task(service, gitlab_issue) == expected
 
     @responses.activate
     def test_only_if_assigned_user_lookup(self, make_service):

@@ -2,7 +2,7 @@ from unittest import mock
 
 from bugwarrior.services import bts
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = bts.BTSService
 
@@ -47,8 +47,9 @@ class TestBTSService:
             "btssource": FakeBTSBug.source,
             "btsforwarded": FakeBTSBug.forwarded,
             "btsstatus": FakeBTSBug.pending,
+            "tags": [],
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -77,4 +78,4 @@ class TestBTSService:
             "btsstatus": "pending",
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

@@ -5,7 +5,7 @@ import pytest
 
 from bugwarrior.services.gitbug import GitBugClient, GitBugConfig, GitBugService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 
 @pytest.fixture
@@ -56,7 +56,7 @@ class TestGitBugIssue:
             "project": "unspecified",
             "tags": [],
         }
-        actual = to_taskwarrior(service, record).to_task_data()
+        actual = to_task_data(service, record)
 
         assert actual == expected
 
@@ -78,7 +78,7 @@ class TestGitBugIssue:
             "tags": [],
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
 
 def test_home_path_expansion(tmp_path):

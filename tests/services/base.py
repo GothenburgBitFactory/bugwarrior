@@ -1,4 +1,5 @@
 from bugwarrior.config import schema
+from bugwarrior.formatter import TaskFormatter
 
 
 def get_mock_service(
@@ -17,15 +18,17 @@ def get_mock_service(
     return service_class(validated_config, main_config)
 
 
-def to_taskwarrior(service, record):
-    """Map a record with "to_taskwarrior", and give the task the config.
+def to_task_data(service, record):
+    """Map a record with "to_taskwarrior", and return the formatted task data.
 
-    Service.get_task_for_record gives the description and the annotations the
-    general configuration that they need to render. A test of "to_taskwarrior"
-    skips that method, so this helper does the same step.
+    Bugwarrior formats every task that a service yields with TaskFormatter. A
+    test of "to_taskwarrior" does the same step, so it checks the data that
+    bugwarrior writes to Taskwarrior.
     """
-    task = service.to_taskwarrior(record)
-    if task.description is not None:
-        task.description._main_config = service.main_config
-    task.annotations._main_config = service.main_config
-    return task
+    return format_task(service, service.to_taskwarrior(record))
+
+
+def format_task(service, task):
+    """Return the data that bugwarrior writes to Taskwarrior for a task."""
+    formatter = TaskFormatter(service.main_config, service.config)
+    return formatter.format_task(task).to_task_data()

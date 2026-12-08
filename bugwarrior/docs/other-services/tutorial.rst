@@ -214,7 +214,7 @@ Here we see three required class attributes and two required methods.
 
 The ``API_VERSION`` is set to the latest, while ``TASK_SCHEMA`` and ``CONFIG_SCHEMA`` point to our previously defined classes.
 
-The ``issues`` method is a generator which passes each record fetched from the service to ``get_task_for_record``, which maps it to a task and applies the user's templates. If the service needs data that the API does not return in the record, such as annotations fetched separately, ``issues`` adds it to the record first.
+The ``issues`` method is a generator which passes each record fetched from the service to ``get_task_for_record``, which maps it to a task. Bugwarrior then formats the task and applies the user's templates. If the service needs data that the API does not return in the record, such as annotations fetched separately, ``issues`` adds it to the record first.
 
 The ``to_taskwarrior`` method must return an instance of your ``Task`` subclass, populated from the record. Date fields accept the service's raw date strings, which are parsed and given a timezone for you. This mapping provides a consistent API across services, which enables bugwarrior to synchronize arbitrary tasks without knowing anything about the service they come from.
 

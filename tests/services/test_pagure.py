@@ -6,7 +6,7 @@ import responses
 from bugwarrior.annotations import Annotations
 from bugwarrior.services.pagure import PagureService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = PagureService
 
@@ -44,7 +44,7 @@ class TestPagureIssue:
             "pagureid": 1,
             "paguredatecreated": datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC),
         }
-        assert to_taskwarrior(service, record).to_task_data() == expected
+        assert to_task_data(service, record) == expected
 
     @responses.activate
     def test_issues(self, service):
@@ -81,7 +81,7 @@ class TestPagureIssue:
             "pagureid": 1,
             "paguredatecreated": datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC),
         }
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
 
     def test_get_tags_from_labels_uses_legacy_tag_options(
         self, caplog, make_service, record

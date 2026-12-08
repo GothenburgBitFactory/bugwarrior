@@ -6,7 +6,7 @@ import responses
 from bugwarrior.annotations import Annotations
 from bugwarrior.services.taiga import TaigaService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = TaigaService
 
@@ -33,7 +33,7 @@ class TestTaigaIssue:
         record["annotations"] = Annotations()
         record["url"] = "this is a url"
 
-        actual = to_taskwarrior(service, record).to_task_data()
+        actual = to_task_data(service, record)
         expected = {
             "description": "(bw)Is#40 - this is a title .. this is a url",
             "annotations": [],
@@ -83,4 +83,4 @@ class TestTaigaIssue:
             "due": DUE,
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

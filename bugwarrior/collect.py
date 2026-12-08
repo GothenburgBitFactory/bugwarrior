@@ -5,11 +5,12 @@ import time
 from typing import TYPE_CHECKING, NamedTuple
 
 from bugwarrior.config import get_service
+from bugwarrior.formatter import TaskFormatter
 
 if TYPE_CHECKING:
     from bugwarrior.config.validation import Config
     from bugwarrior.services import Service
-    from bugwarrior.task import Task
+    from bugwarrior.task import FormattedTask
 
 log = logging.getLogger(__name__)
 
@@ -19,7 +20,7 @@ SERVICE_FINISHED_ERROR = 1
 
 
 class CollectedIssue(NamedTuple):
-    task: "Task"
+    task: "FormattedTask"
     target: str
 
 
@@ -43,9 +44,10 @@ def _aggregate_issues(service: "Service", queue: multiprocessing.Queue) -> None:
 
     start = time.time()
     target = service.config.target
+    formatter = TaskFormatter(service.main_config, service.config)
     try:
         for task in service.issues():
-            queue.put(CollectedIssue(task=task, target=target))
+            queue.put(CollectedIssue(task=formatter.format_task(task), target=target))
     except SystemExit as e:
         log.critical(f"Worker for [{target}] exited: {e}")
         queue.put((SERVICE_FINISHED_ERROR, target))

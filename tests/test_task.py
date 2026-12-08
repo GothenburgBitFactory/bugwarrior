@@ -4,7 +4,7 @@ from pydantic import Field, ValidationError
 import pytest
 from taskw import TaskWarriorShellout
 
-from bugwarrior.task import Date, Duration, Numeric, String, Task, Udas
+from bugwarrior.task import Date, Duration, FormattedTask, Numeric, String, Task, Udas
 
 
 class SampleUdas(Udas):
@@ -33,7 +33,7 @@ def sample_udas(**overrides):
 
 
 def test_core_attributes_are_coerced():
-    task = SampleTask(
+    task = FormattedTask(
         udas=sample_udas(), priority="", status="pending", due="2026-05-20"
     )
 
@@ -47,20 +47,20 @@ def test_core_attributes_are_coerced():
 @pytest.mark.parametrize(("field", "value"), [("priority", "m"), ("status", "PENDING")])
 def test_core_attributes_reject_noncanonical_values(field, value):
     with pytest.raises(ValidationError):
-        SampleTask(udas=sample_udas(), **{field: value})
+        FormattedTask(udas=sample_udas(), **{field: value})
 
 
 def test_unset_core_attributes_are_omitted():
     # Only explicitly set core attributes are emitted, so legacy sparse records
     # are preserved.
-    data = SampleTask(project="foundation", udas=sample_udas()).to_task_data()
+    data = FormattedTask(project="foundation", udas=sample_udas()).to_task_data()
 
     assert data["project"] == "foundation"
     assert "description" not in data
 
 
 def test_udas_are_flattened_and_always_emitted():
-    task = SampleTask(project="foundation", udas=sample_udas(number=7))
+    task = FormattedTask(project="foundation", udas=sample_udas(number=7))
 
     assert task.to_task_data() == {
         "project": "foundation",
@@ -124,7 +124,7 @@ DURATIONS = [
 
 @pytest.mark.parametrize(("spent", "expected"), [*DURATIONS, (None, None)])
 def test_duration_is_emitted_as_iso_8601(spent, expected):
-    task = SampleTask(udas=sample_udas(spent=spent))
+    task = FormattedTask(udas=sample_udas(spent=spent))
 
     assert task.to_task_data()["samplespent"] == expected
 
@@ -137,7 +137,7 @@ def test_duration_round_trips_through_taskwarrior(config_environment, spent, exp
     It accepts several forms but saves only one of them. Write another one
     and the task looks changed on every sync, and is updated again and again.
     """
-    emitted = SampleTask(udas=sample_udas(spent=spent)).to_task_data()["samplespent"]
+    emitted = FormattedTask(udas=sample_udas(spent=spent)).to_task_data()["samplespent"]
     tw = TaskWarriorShellout(
         config_filename=str(config_environment.taskrc),
         config_overrides={"uda": {"samplespent": {"type": "duration"}}},
@@ -194,7 +194,7 @@ def test_unique_key_rejects_a_core_attribute():
 
 
 def test_unique_identifier_covers_only_the_unique_key():
-    task = SampleTask(project="foundation", udas=sample_udas(number=7))
+    task = FormattedTask(project="foundation", udas=sample_udas(number=7))
 
     # Sorted keys, so the identifier is stable regardless of field order, and
     # limited to the unique key, so unrelated edits do not orphan the task.
@@ -208,4 +208,4 @@ def test_a_schema_without_a_unique_key_is_an_error():
 
 def test_unknown_field_is_rejected():
     with pytest.raises(ValidationError):
-        SampleTask(udas=sample_udas(), bogus="nope")
+        FormattedTask(udas=sample_udas(), bogus="nope")

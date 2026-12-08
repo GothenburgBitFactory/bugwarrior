@@ -10,7 +10,7 @@ import pytest
 from bugwarrior.services import gmail
 
 from ..base import get_validated_service
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 
 @pytest.fixture
@@ -147,7 +147,7 @@ class TestGmailIssue:
             "gmaillastmessageid": "CMCRSF+6r=x5JtW4wlRYR5qdfRq+iAtSoec5NqrHvRpvVgHbHdg@mail.gmail.com",  # noqa: E501
             "gmailsnippet": "Bugwarrior is great",
             "gmaillastsender": "Foo Bar",
-            "tags": {"postit", "sticky"},
+            "tags": {"added", "postit", "sticky"},
             "gmailsubject": "Regarding Bugwarrior",
             "gmailurl": "https://mail.google.com/mail/u/0/#all/1234",
             "gmaillabels": "CATEGORY_PERSONAL IMPORTANT postit sticky",
@@ -155,7 +155,7 @@ class TestGmailIssue:
             "gmaillastsenderaddr": "foobar@example.com",
         }
 
-        taskwarrior = to_taskwarrior(service, record).to_task_data()
+        taskwarrior = to_task_data(service, record)
         taskwarrior["tags"] = set(taskwarrior["tags"])
 
         assert taskwarrior == expected
@@ -178,7 +178,7 @@ class TestGmailIssue:
             "gmaillastsenderaddr": "foobar@example.com",
         }
 
-        taskwarrior = task.to_task_data()
+        taskwarrior = format_task(service, task)
         taskwarrior["tags"] = set(taskwarrior["tags"])
 
         assert taskwarrior == expected

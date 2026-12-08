@@ -6,7 +6,7 @@ import responses
 
 from bugwarrior.services.redmine import RedMineService
 
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = RedMineService
 
@@ -63,16 +63,12 @@ class TestRedmineHours:
         record["spent_hours"] = hours
         record["estimated_hours"] = hours
 
-        task_data = to_taskwarrior(service, record)
-
-        data = task_data.to_task_data()
+        data = to_task_data(service, record)
         assert data["redminespenthours"] == expected
         assert data["redmineestimatedhours"] == expected
 
     def test_absent_hours_are_empty(self, service, record):
-        data = to_taskwarrior(service, record)
-
-        task_data = data.to_task_data()
+        task_data = to_task_data(service, record)
         assert task_data["redminespenthours"] is None
         assert task_data["redmineestimatedhours"] is None
 
@@ -102,13 +98,14 @@ class TestRedmineIssue:
             "redmineprojectname": "Boiled Cabbage - Yum",
             "redminespenthours": None,
             "redminestartdate": None,
+            "tags": [],
         }
 
         def get_url(*args):
             return arbitrary_url
 
         with mock.patch.object(service, "get_issue_url", side_effect=get_url):
-            actual_output = to_taskwarrior(service, record).to_task_data()
+            actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -144,4 +141,4 @@ class TestRedmineIssue:
             "redmineurl": "https://something/issues/363901",
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

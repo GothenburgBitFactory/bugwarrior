@@ -8,8 +8,10 @@ from bugwarrior import db
 from bugwarrior.collect import CollectedIssue
 from bugwarrior.config import schema
 from bugwarrior.config.validation import Config
+from bugwarrior.description import Description
+from bugwarrior.formatter import TaskFormatter
 
-from .base import DumbConfig, DumbTask, DumbUdas, register_services, text_description
+from .base import DumbConfig, DumbTask, DumbUdas, register_services
 
 
 class TestMergeAnnotations:
@@ -83,8 +85,9 @@ class TestSynchronize:
         return taskw.TaskWarrior(config_environment.taskrc)
 
     def synchronize(self, bwconfig, tasks):
+        formatter = TaskFormatter(bwconfig.main, bwconfig.service_configs[0])
         collected = [
-            CollectedIssue(task=task.model_copy(deep=True), target="my_service")
+            CollectedIssue(task=formatter.format_task(task), target="my_service")
             for task in tasks
         ]
         db.synchronize(iter(collected), bwconfig)
@@ -108,7 +111,7 @@ class TestSynchronize:
         assert tw.load_tasks() == {"completed": [], "pending": []}
 
         issue = DumbTask(
-            description=text_description("Blah blah blah. ☃"),
+            description=Description(title="Blah blah blah. ☃"),
             project="sample_project",
             priority="M",
             tags=["foo"],
@@ -132,7 +135,7 @@ class TestSynchronize:
                         "project": "sample_project",
                         "priority": "M",
                         "status": "pending",
-                        "description": "Blah blah blah. ☃",
+                        "description": "(bw)Is# - Blah blah blah. ☃",
                         "dumburl": "https://example.com",
                         "dumbtype": "issue",
                         "id": 1,
@@ -143,7 +146,7 @@ class TestSynchronize:
             }
 
         # TEST CHANGED ISSUE.
-        issue.description = text_description("Yada yada yada.")
+        issue.description = Description(title="Yada yada yada.")
 
         # Change static field
         issue.project = "other_project"
@@ -156,7 +159,7 @@ class TestSynchronize:
                     "priority": "M",
                     "project": "sample_project",
                     "status": "pending",
-                    "description": "Yada yada yada.",
+                    "description": "(bw)Is# - Yada yada yada.",
                     "dumburl": "https://example.com",
                     "dumbtype": "issue",
                     "id": 1,
@@ -177,7 +180,7 @@ class TestSynchronize:
             "completed": [
                 {
                     "project": "sample_project",
-                    "description": "Yada yada yada.",
+                    "description": "(bw)Is# - Yada yada yada.",
                     "dumbtype": "issue",
                     "dumburl": "https://example.com",
                     "id": 0,
@@ -204,7 +207,7 @@ class TestSynchronize:
                     "priority": "M",
                     "project": "sample_project",
                     "status": "pending",
-                    "description": "Yada yada yada.",
+                    "description": "(bw)Is# - Yada yada yada.",
                     "dumburl": "https://example.com",
                     "dumbtype": "issue",
                     "id": 1,

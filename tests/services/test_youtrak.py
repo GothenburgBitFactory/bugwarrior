@@ -4,7 +4,7 @@ import responses
 from bugwarrior.services.youtrack import YoutrackService
 
 from ..base import validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = YoutrackService
 
@@ -87,7 +87,7 @@ class TestYoutrackIssue:
             "youtrackproject": "TEST",
             "youtracknumber": "1",
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -112,4 +112,4 @@ class TestYoutrackIssue:
             "youtracknumber": "1",
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected

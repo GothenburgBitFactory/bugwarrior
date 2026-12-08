@@ -7,7 +7,7 @@ from bugwarrior.annotations import Annotations
 from bugwarrior.services.kanboard import KanboardService
 
 from ..base import validate
-from .base import to_taskwarrior
+from .base import format_task, to_task_data
 
 SERVICE_CLASS = KanboardService
 
@@ -117,7 +117,7 @@ class TestKanboardService:
             "kanboardprojectname": record["project_name"],
             "kanboardurl": record["url"],
         }
-        actual_output = to_taskwarrior(service, record).to_task_data()
+        actual_output = to_task_data(service, record)
 
         assert actual_output == expected_output
 
@@ -204,4 +204,4 @@ class TestKanboardService:
             "priority": "M",  # default priority
         }
 
-        assert task.to_task_data() == expected
+        assert format_task(service, task) == expected
