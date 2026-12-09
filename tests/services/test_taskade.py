@@ -70,6 +70,17 @@ class TestTaskadeClient:
             for call in responses.calls
         )
 
+    @responses.activate
+    def test_retries_after_rate_limit(self):
+        url = f"{API_URL}/projects/arbitraryproject"
+        responses.get(url, status=429, headers={"Retry-After": "0"})
+        responses.get(url, json={"ok": True, "item": {"id": "arbitraryproject"}})
+
+        client = TaskadeClient("arbitrary_token")
+
+        assert client.get_project("arbitraryproject") == {"id": "arbitraryproject"}
+        assert len(responses.calls) == 2
+
 
 class TestTaskadeService:
     def test_keyring_service(self):

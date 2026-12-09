@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import Field
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 from bugwarrior import config
 from bugwarrior.services import Client, Issue, Service
@@ -31,6 +33,9 @@ class TaskadeClient(Client):
     def __init__(self, token: str) -> None:
         self.session = requests.Session()
         self.session.headers["Authorization"] = f"Bearer {token}"
+        # Over its rate limit, the API answers 429 with a Retry-After header.
+        retry = Retry(total=3, status_forcelist=[429], raise_on_status=False)
+        self.session.mount("https://", HTTPAdapter(max_retries=retry))
 
     def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
         return self.json_response(self.session.get(self.API_URL + path, params=params))
