@@ -76,6 +76,7 @@ class TaskadeIssue(Issue):
         return TaskadeTask(
             project=self.extra["project"],
             priority=self.config.default_priority,
+            annotations=self.extra.get("annotations", []),
             udas=TaskadeUdas(
                 id=self.record["id"],
                 title=self.record.get("text"),
@@ -106,10 +107,12 @@ class TaskadeService(Service):
     def issues(self) -> Iterator[Task]:
         for project_id in self.config.project_ids:
             project = self.client.get_project(project_id)
+            url = f"https://www.taskade.com/d/{project_id}"
             extra = {
                 "project": project.get("name"),
                 "projectid": project_id,
-                "url": f"https://www.taskade.com/d/{project_id}",
+                "url": url,
+                "annotations": self.build_annotations([], url),
             }
             for task in self.client.get_tasks(project_id):
                 # The first item is the project title, which has no parent.

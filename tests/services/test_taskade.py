@@ -4,6 +4,7 @@ import responses
 from bugwarrior.services.taskade import TaskadeClient, TaskadeService
 
 from ..base import validate
+from .base import get_mock_service
 
 API_URL = "https://www.taskade.com/api/v1"
 
@@ -95,6 +96,7 @@ class TestTaskadeService:
         expected = {
             "project": "Arbitrary Project",
             "priority": "M",
+            "annotations": [],
             "taskadeid": "arbitrary-task",
             "taskadetitle": "Arbitrary task",
             "taskadeparentid": "arbitrary-title",
@@ -155,6 +157,7 @@ class TestTaskadeService:
         assert tasks[0] == {
             "project": "Arbitrary Project",
             "priority": "M",
+            "annotations": [],
             "tags": [],
             "description": (
                 "(bw)# - Arbitrary task .. https://www.taskade.com/d/arbitraryproject"
@@ -165,3 +168,21 @@ class TestTaskadeService:
             "taskadeprojectid": "arbitraryproject",
             "taskadeurl": "https://www.taskade.com/d/arbitraryproject",
         }
+
+    @responses.activate
+    def test_issues_annotation_links(self, record):
+        service = get_mock_service(
+            TaskadeService, SERVICE_CONFIG, general_overrides={"annotation_links": True}
+        )
+        responses.get(
+            f"{API_URL}/projects/arbitraryproject",
+            json={"ok": True, "item": {"id": "arbitraryproject", "name": "P"}},
+        )
+        responses.get(
+            f"{API_URL}/projects/arbitraryproject/tasks",
+            json={"ok": True, "items": [record], "hasMore": False, "nextCursor": None},
+        )
+
+        task = next(service.issues())
+
+        assert task.annotations == ["https://www.taskade.com/d/arbitraryproject"]
