@@ -195,7 +195,8 @@ class LinearService(Service):
 
     def issues(self) -> Iterator[Task]:
         for record in self.get_issues():
-            yield self.get_task_for_record(record, {})
+            extra = {"annotations": self.build_annotations([], record["url"])}
+            yield self.get_task_for_record(record, extra)
 
     def get_issues(self) -> Iterator[dict[str, Any]]:
         """
