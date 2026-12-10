@@ -207,13 +207,15 @@ class TestLinearIssue:
     @pytest.mark.parametrize(
         ("annotation_links", "expected"),
         [
-            (True, ['https://linear.app/dustins-doings/issue/DUS-5/do-stuff']),
+            (True, ["https://linear.app/dustins-doings/issue/DUS-5/do-stuff"]),
             (False, []),
         ],
     )
     def test_annotations_with_annotation_links_config(self, annotation_links, expected):
         service = get_mock_service(
-            SERVICE_CLASS, SERVICE_CONFIG, general_overrides={"annotation_links": annotation_links}
+            SERVICE_CLASS,
+            SERVICE_CONFIG,
+            general_overrides={"annotation_links": annotation_links},
         )
         task = next(service.issues())
         assert task.to_task_data()["annotations"] == expected
