@@ -526,7 +526,7 @@ class ForgejoConfig(config.ServiceConfig):
         if issue.repository.full_name in self.exclude_repos:
             return False
 
-        if issue.repository.full_name not in self.include_repos:
+        if self.include_repos and issue.repository.full_name not in self.include_repos:
             return False
 
         if self.include_involved_issues:

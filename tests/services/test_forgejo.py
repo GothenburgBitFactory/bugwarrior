@@ -6,8 +6,8 @@ import responses
 from bugwarrior.services.forgejo import (
     INCOMPATIBLE_WITH_QUERY,
     ForgejoClient,
-    ForgejoComment,
     ForgejoIssue,
+    ForgejoIssueComment,
     ForgejoLabel,
     ForgejoOrganization,
     ForgejoPrBranchInfo,
@@ -24,6 +24,12 @@ from bugwarrior.services.forgejo import (
 
 from ..base import validate
 
+
+def next_id() -> int:
+    global NEXT_ID
+    NEXT_ID += 1
+    return NEXT_ID
+
 ARBITRARY_CLOSED = (datetime.now(UTC) - timedelta(minutes=30)).replace(microsecond=0)
 ARBITRARY_CREATED = (datetime.now(UTC) - timedelta(hours=1)).replace(microsecond=0)
 ARBITRARY_DUE = (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0)
@@ -31,20 +37,17 @@ ARBITRARY_UPDATED = datetime.now(UTC).replace(microsecond=0)
 
 NEXT_ID = 0
 
+LOGIN_USER = ForgejoUser(id=next_id(), login="login_user")
+OTHER_USER = ForgejoUser(id=next_id(), login="other_user")
+
 SERVICE_CLASS = ForgejoService
 SERVICE_NAME: str = "myforgejo"
 SERVICE_CONFIG = {
     "service": "forgejo",
-    "login": "tintin",
+    "login": LOGIN_USER.login,
     "token": "t0ps3cr3t",
     "host": "https://codeberg.org",
 }
-
-
-def next_id() -> int:
-    global NEXT_ID
-    NEXT_ID += 1
-    return NEXT_ID
 
 
 def make_issue(
@@ -180,9 +183,6 @@ SHARED_ORGANIZATION = ForgejoOrganization(
     username="org",
     email="unused",
 )
-
-LOGIN_USER = ForgejoUser(id=next_id(), login="login_user")
-OTHER_USER = ForgejoUser(id=next_id(), login="other_user")
 LOGIN_USER_TEAM = ForgejoTeam(
     id=next_id(),
     name="login team",
@@ -371,6 +371,103 @@ REVIEWED_PROCESSED_PULL_REQUEST = ForgejoProcessedIssue.from_pull_request(
     REVIEWED_PULL_ISSUE, REVIEWED_PULL_REQUEST, [], REVIEWED_PULL_REVIEW_COMMENTS
 )
 
+
+@pytest.fixture(scope="module", params=[
+    pytest.param(ASSIGNED_ISSUE, id="assigned"),
+    pytest.param(CREATED_ISSUE, id="created"),
+    pytest.param(MENTIONED_ISSUE, id="mentioned"),
+    pytest.param(USER_REPO_ISSUE, id="userrepo"),
+    pytest.param(UNRELATED_ISSUE, id="unrelated"),
+])
+def issue_not_pull(request):
+    return request.param
+
+
+@pytest.fixture(scope="module", params=[
+    pytest.param(ASSIGNED_PULL_ISSUE, id="assigned"),
+    pytest.param(CREATED_PULL_ISSUE, id="created"),
+    pytest.param(MENTIONED_PULL_ISSUE, id="mentioned"),
+    pytest.param(USER_REPO_PULL_ISSUE, id="user repo"),
+    pytest.param(REVIEW_REQUESTED_PULL_ISSUE, id="review requested"),
+    pytest.param(REVIEW_REQUESTED_TEAM_PULL_ISSUE, id="team review requested"),
+    pytest.param(REVIEWED_PULL_ISSUE, id="reviewed"),
+    pytest.param(UNRELATED_PULL_ISSUE, id="unrelated"),
+])
+def pull_issue(request):
+    return request.param
+
+
+@pytest.fixture(scope="module", params=[
+    pytest.param(ASSIGNED_ISSUE, id="assigned issue"),
+    pytest.param(ASSIGNED_PULL_ISSUE, id="assigned pull"),
+    pytest.param(CREATED_ISSUE, id="created issue"),
+    pytest.param(CREATED_PULL_ISSUE, id="created pull"),
+    pytest.param(MENTIONED_ISSUE, id="mentioned issue"),
+    pytest.param(MENTIONED_PULL_ISSUE, id="mentioned pull"),
+    pytest.param(USER_REPO_ISSUE, id="user repo issue"),
+    pytest.param(USER_REPO_PULL_ISSUE, id="user repo pull"),
+    pytest.param(REVIEW_REQUESTED_PULL_ISSUE, id="review requested pull"),
+    pytest.param(REVIEW_REQUESTED_TEAM_PULL_ISSUE, id="team review requested pull"),
+    pytest.param(REVIEWED_PULL_ISSUE, id="reviewed pull"),
+    pytest.param(UNRELATED_ISSUE, id="unrelated issue"),
+    pytest.param(UNRELATED_PULL_ISSUE, id="unrelated pull"),
+])
+def issue_or_pull(request):
+    return request.param
+
+
+@pytest.fixture(scope="module", params=[
+    pytest.param(ASSIGNED_ISSUE, id="assigned issue"),
+    pytest.param(ASSIGNED_PULL_ISSUE, id="assigned pull"),
+    pytest.param(CREATED_ISSUE, id="created issue"),
+    pytest.param(CREATED_PULL_ISSUE, id="created pull"),
+    pytest.param(MENTIONED_ISSUE, id="mentioned issue"),
+    pytest.param(MENTIONED_PULL_ISSUE, id="mentioned pull"),
+    pytest.param(USER_REPO_ISSUE, id="user repo issue"),
+    pytest.param(USER_REPO_PULL_ISSUE, id="user repo pull"),
+    pytest.param(REVIEW_REQUESTED_PULL_ISSUE, id="review requested pull"),
+    pytest.param(REVIEW_REQUESTED_TEAM_PULL_ISSUE, id="team review requested pull"),
+    pytest.param(REVIEWED_PULL_ISSUE, id="reviewed pull"),
+    pytest.param(UNRELATED_ISSUE, id="unrelated issue"),
+    pytest.param(UNRELATED_PULL_ISSUE, id="unrelated pull"),
+])
+def issue_or_pull_with_config(request):
+    return request.param
+
+
+@pytest.fixture(scope="module", params=[
+    pytest.param(ASSIGNED_PULL_REQUEST, id="assigned"),
+    pytest.param(CREATED_PULL_REQUEST, id="created"),
+    pytest.param(MENTIONED_PULL_REQUEST, id="mentioned"),
+    pytest.param(MENTIONED_IN_REVIEW_PULL_REQUEST, id="mentioned in review"),
+    pytest.param(USER_REPO_PULL_REQUEST, id="user repo"),
+    pytest.param(REVIEW_REQUESTED_PULL_REQUEST, id="review requested"),
+    pytest.param(REVIEW_REQUESTED_TEAM_PULL_REQUEST, id="team review requested"),
+    pytest.param(REVIEWED_PULL_REQUEST, id="reviewed"),
+    pytest.param(UNRELATED_PULL_REQUEST, id="unrelated"),
+])
+def pull_request(request):
+    return request.param
+
+
+@pytest.fixture(scope="module", params=[
+    pytest.param(ASSIGNED_PROCESSED_ISSUE, id="assigned issue"),
+    pytest.param(ASSIGNED_PROCESSED_PULL_REQUEST, id="assigned pull"),
+    pytest.param(CREATED_PROCESSED_ISSUE, id="created issue"),
+    pytest.param(CREATED_PROCESSED_PULL_REQUEST, id="created pull"),
+    pytest.param(MENTIONED_IN_REVIEW_PROCESSED_PULL_REQUEST, id="mentioned in review pull"),
+    pytest.param(MENTIONED_PROCESSED_ISSUE, id="mentioned issue"),
+    pytest.param(MENTIONED_PROCESSED_PULL_REQUEST, id="mentioned pull"),
+    pytest.param(USER_REPO_PROCESSED_ISSUE, id="user repo issue"),
+    pytest.param(USER_REPO_PROCESSED_PULL_REQUEST, id="user repo pull"),
+    pytest.param(REVIEW_REQUESTED_PROCESSED_PULL_REQUEST, "review requested pull"),
+    pytest.param(REVIEW_REQUESTED_TEAM_PROCESSED_PULL_REQUEST, "team review requested pull"),
+    pytest.param(REVIEWED_PROCESSED_PULL_REQUEST, "reviewed pull"),
+    pytest.param(UNRELATED_PROCESSED_ISSUE, id="unrelated issue"),
+    pytest.param(UNRELATED_PROCESSED_PULL_REQUEST, id="unrelated pull"),
+])
+def processed_issue(request):
+    return request.param
 
 # class TestForgejoIssueImpl(ServiceIssueTest):
 #    SERVICE_CONFIG = {
@@ -629,7 +726,7 @@ class TestForgejoProcessedIssue:
     def assert_matches_issue(
         processed: ForgejoProcessedIssue,
         issue: ForgejoIssue,
-        comments: list[ForgejoComment],
+        comments: list[ForgejoIssueComment],
     ):
         assert processed.id == issue.id, "issue id did not match"
         assert processed.number == issue.number, "issue number did not match"
@@ -693,8 +790,8 @@ class TestForgejoProcessedIssue:
         processed: ForgejoProcessedIssue,
         issue: ForgejoIssue,
         pr: ForgejoPullRequest,
-        issue_comments: list[ForgejoComment],
-        review_comments: list[ForgejoComment],
+        issue_comments: list[ForgejoIssueComment],
+        review_comments: list[ForgejoIssueComment],
     ):
         TestForgejoProcessedIssue.assert_matches_issue(processed, issue, issue_comments)
         assert processed.id == pr.id, "pull request id mismatch"
@@ -750,7 +847,7 @@ class TestForgejoProcessedIssue:
         self,
         expected: ForgejoProcessedIssue,
         issue: ForgejoIssue,
-        comments: list[ForgejoComment],
+        comments: list[ForgejoIssueComment],
     ):
         processed = ForgejoProcessedIssue.from_issue(issue, comments)
         assert processed == expected, "processed issue did not match expectation"
@@ -781,7 +878,7 @@ class TestForgejoProcessedIssue:
                 [],
             ),
             (
-                UNRELATED_PROCESSED_PULL_REQUEST,
+                MENTIONED_IN_REVIEW_PROCESSED_PULL_REQUEST,
                 UNRELATED_PULL_ISSUE,
                 MENTIONED_IN_REVIEW_PULL_REQUEST,
                 [],
@@ -840,8 +937,8 @@ class TestForgejoProcessedIssue:
         expected: ForgejoProcessedIssue,
         issue: ForgejoIssue,
         pull_request: ForgejoPullRequest,
-        issue_comments: list[ForgejoComment],
-        review_comments: list[ForgejoComment],
+        issue_comments: list[ForgejoIssueComment],
+        review_comments: list[ForgejoIssueComment],
     ):
         processed = ForgejoProcessedIssue.from_pull_request(
             issue, pull_request, issue_comments, review_comments
@@ -913,17 +1010,16 @@ class TestForgejoConfigValidation:
         ("config_name", "issue"),
         [
             ("include_assigned_issues", ASSIGNED_ISSUE),
-            ("include_assigned_issues", ASSIGNED_PULL_REQUEST),
+            ("include_assigned_issues", ASSIGNED_PULL_ISSUE),
             ("include_created_issues", CREATED_ISSUE),
-            ("include_created_issues", CREATED_PULL_REQUEST),
+            ("include_created_issues", CREATED_PULL_ISSUE),
             ("include_mentioned_issues", MENTIONED_ISSUE),
-            ("include_mentioned_issues", MENTIONED_PULL_REQUEST),
-            ("include_mentioned_issues", MENTIONED_IN_REVIEW_PULL_REQUEST),
+            ("include_mentioned_issues", MENTIONED_PULL_ISSUE),
             ("include_user_repos", USER_REPO_ISSUE),
-            ("include_user_repos", USER_REPO_PULL_REQUEST),
-            ("include_review_requested_issues", REVIEW_REQUESTED_PULL_REQUEST),
-            ("include_review_requested_issues", REVIEW_REQUESTED_TEAM_PULL_REQUEST),
-            ("include_reviewed_issues", REVIEWED_PULL_REQUEST),
+            ("include_user_repos", USER_REPO_PULL_ISSUE),
+            ("include_review_requested_issues", REVIEW_REQUESTED_PULL_ISSUE),
+            ("include_review_requested_issues", REVIEW_REQUESTED_TEAM_PULL_ISSUE),
+            ("include_reviewed_issues", REVIEWED_PULL_ISSUE),
         ],
     )
     def test_issue_kept_if_related_config_enabled(
@@ -942,21 +1038,20 @@ class TestForgejoConfigValidation:
     @pytest.mark.parametrize(
         ("config_name", "issue"),
         [
-            ("include_assigned_issues", ASSIGNED_PULL_REQUEST),
-            ("include_created_issues", CREATED_PULL_REQUEST),
-            ("include_mentioned_issues", MENTIONED_PULL_REQUEST),
-            ("include_mentioned_issues", MENTIONED_IN_REVIEW_PULL_REQUEST),
-            ("include_user_repos", USER_REPO_PULL_REQUEST),
+            ("include_assigned_issues", ASSIGNED_PULL_ISSUE),
+            ("include_created_issues", CREATED_PULL_ISSUE),
+            ("include_mentioned_issues", MENTIONED_PULL_ISSUE),
+            ("include_user_repos", USER_REPO_PULL_ISSUE),
             (
                 "include_review_requested_issues",
-                REVIEW_REQUESTED_PULL_REQUEST,
+                REVIEW_REQUESTED_PULL_ISSUE,
             ),
             (
                 "include_review_requested_issues",
-                REVIEW_REQUESTED_TEAM_PULL_REQUEST,
+                REVIEW_REQUESTED_TEAM_PULL_ISSUE,
             ),
-            ("include_reviewed_issues", REVIEWED_PULL_REQUEST),
-            ("", UNRELATED_PULL_REQUEST),
+            ("include_reviewed_issues", REVIEWED_PULL_ISSUE),
+            ("", UNRELATED_PULL_ISSUE),
         ],
     )
     def test_pull_request_kept_if_not_filtered(
@@ -972,20 +1067,19 @@ class TestForgejoConfigValidation:
     @pytest.mark.parametrize(
         ("config_name", "issue"),
         [
-            ("include_assigned_issues", ASSIGNED_PULL_REQUEST),
-            ("include_created_issues", CREATED_PULL_REQUEST),
-            ("include_mentioned_issues", MENTIONED_PULL_REQUEST),
-            ("include_mentioned_issues", MENTIONED_IN_REVIEW_PULL_REQUEST),
-            ("include_user_repos", USER_REPO_PULL_REQUEST),
+            ("include_assigned_issues", ASSIGNED_PULL_ISSUE),
+            ("include_created_issues", CREATED_PULL_ISSUE),
+            ("include_mentioned_issues", MENTIONED_PULL_ISSUE),
+            ("include_user_repos", USER_REPO_PULL_ISSUE),
             (
                 "include_review_requested_issues",
-                REVIEW_REQUESTED_PULL_REQUEST,
+                REVIEW_REQUESTED_PULL_ISSUE,
             ),
             (
                 "include_review_requested_issues",
-                REVIEW_REQUESTED_TEAM_PULL_REQUEST,
+                REVIEW_REQUESTED_TEAM_PULL_ISSUE,
             ),
-            ("include_reviewed_issues", REVIEWED_PULL_REQUEST),
+            ("include_reviewed_issues", REVIEWED_PULL_ISSUE),
         ],
     )
     def test_pull_request_not_kept_if_excluded(
@@ -1041,30 +1135,11 @@ class TestForgejoConfigValidation:
     def test_unrelated_issue_is_not_kept(self, config, make_service, config_flag: str):
         config[SERVICE_NAME][config_flag] = True
         assert not make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(
-            UNRELATED_PROCESSED_ISSUE
+            UNRELATED_ISSUE
         ), "unrelated issue should not be kept"
 
-    @pytest.mark.parametrize(
-        "issue",
-        [
-            ASSIGNED_ISSUE,
-            ASSIGNED_PULL_REQUEST,
-            CREATED_ISSUE,
-            CREATED_PULL_REQUEST,
-            MENTIONED_ISSUE,
-            MENTIONED_PULL_REQUEST,
-            MENTIONED_IN_REVIEW_PULL_REQUEST,
-            USER_REPO_ISSUE,
-            USER_REPO_PULL_REQUEST,
-            REVIEW_REQUESTED_PULL_REQUEST,
-            REVIEW_REQUESTED_TEAM_PULL_REQUEST,
-            REVIEWED_PULL_REQUEST,
-            UNRELATED_ISSUE,
-            UNRELATED_PULL_REQUEST,
-        ],
-    )
     def test_included_if_in_issue_urls(
-        self, config, make_service, issue: ForgejoProcessedIssue
+        self, config, make_service, issue_or_pull
     ):
         config[SERVICE_NAME]["include_assigned_issues"] = False
         config[SERVICE_NAME]["include_created_issues"] = False
@@ -1075,36 +1150,17 @@ class TestForgejoConfigValidation:
         config[SERVICE_NAME]["include_involved_issues"] = False
         # issue_urls takes priority over exclude_pull_requests
         config[SERVICE_NAME]["exclude_pull_requests"] = True
-        config[SERVICE_NAME]["issue_urls"] = issue.api_url
-        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue), (
+        config[SERVICE_NAME]["issue_urls"] = issue_or_pull.url
+        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue_or_pull), (
             "should keep issue by api url"
         )
-        config[SERVICE_NAME]["issue_urls"] = issue.html_url
-        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue), (
+        config[SERVICE_NAME]["issue_urls"] = issue_or_pull.html_url
+        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue_or_pull), (
             "should keep issue by html url"
         )
 
-    @pytest.mark.parametrize(
-        "issue",
-        [
-            ASSIGNED_ISSUE,
-            ASSIGNED_PULL_REQUEST,
-            CREATED_ISSUE,
-            CREATED_PULL_REQUEST,
-            MENTIONED_ISSUE,
-            MENTIONED_PULL_REQUEST,
-            MENTIONED_IN_REVIEW_PULL_REQUEST,
-            USER_REPO_ISSUE,
-            USER_REPO_PULL_REQUEST,
-            REVIEW_REQUESTED_PULL_REQUEST,
-            REVIEW_REQUESTED_TEAM_PULL_REQUEST,
-            REVIEWED_PULL_REQUEST,
-            UNRELATED_ISSUE,
-            UNRELATED_PULL_REQUEST,
-        ],
-    )
-    def test_included_if_in_include_repos(
-        self, config, make_service, issue: ForgejoProcessedIssue
+    def test_not_included_if_in_include_repos_without_category_enabled(
+        self, config, make_service, issue_or_pull
     ):
         config[SERVICE_NAME]["include_assigned_issues"] = False
         config[SERVICE_NAME]["include_created_issues"] = False
@@ -1114,27 +1170,48 @@ class TestForgejoConfigValidation:
         config[SERVICE_NAME]["include_reviewed_issues"] = False
         config[SERVICE_NAME]["include_involved_issues"] = False
         config[SERVICE_NAME]["filter_pull_requests"] = True
-        config[SERVICE_NAME]["include_repos"] = issue.repository.full_name
-        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue), (
-            "issue should be kept when repo is included"
+        config[SERVICE_NAME]["include_repos"] = issue_or_pull.repository.full_name
+        assert not make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue_or_pull), (
+            "issue should not be kept when repo is included if otherwise filtered out"
         )
 
     @pytest.mark.parametrize(
         "issue",
         [
-            ASSIGNED_PULL_REQUEST,
-            CREATED_PULL_REQUEST,
-            MENTIONED_PULL_REQUEST,
-            MENTIONED_IN_REVIEW_PULL_REQUEST,
-            USER_REPO_PULL_REQUEST,
-            REVIEW_REQUESTED_PULL_REQUEST,
-            REVIEW_REQUESTED_TEAM_PULL_REQUEST,
-            REVIEWED_PULL_REQUEST,
-            UNRELATED_PULL_REQUEST,
+            ASSIGNED_ISSUE,
+            ASSIGNED_PULL_ISSUE,
+            CREATED_ISSUE,
+            CREATED_PULL_ISSUE,
+            MENTIONED_ISSUE,
+            MENTIONED_PULL_ISSUE,
+            USER_REPO_ISSUE,
+            USER_REPO_PULL_ISSUE,
+            REVIEW_REQUESTED_PULL_ISSUE,
+            REVIEW_REQUESTED_TEAM_PULL_ISSUE,
+            REVIEWED_PULL_ISSUE,
         ],
     )
-    def test_exclude_pull_requests_from_include_repos(
+    def test_included_if_in_include_repos(
         self, config, make_service, issue: ForgejoProcessedIssue
+    ):
+        config[SERVICE_NAME]["include_assigned_issues"] = True
+        config[SERVICE_NAME]["include_created_issues"] = True
+        config[SERVICE_NAME]["include_mentioned_issues"] = True
+        config[SERVICE_NAME]["include_user_repos"] = True
+        config[SERVICE_NAME]["include_review_requested_issues"] = True
+        config[SERVICE_NAME]["include_reviewed_issues"] = True
+        config[SERVICE_NAME]["include_involved_issues"] = True
+        config[SERVICE_NAME]["filter_pull_requests"] = True
+        config[SERVICE_NAME]["include_repos"] = [issue.repository.full_name]
+        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue), (
+            "issue should be kept when repo is included"
+        )
+        assert not make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(UNRELATED_ISSUE), (
+            "issue should not be kept when include_repos is nonempty and does not contain it"
+        )
+
+    def test_exclude_pull_requests_from_include_repos(
+        self, config, make_service, pull_issue
     ):
         config[SERVICE_NAME]["include_assigned_issues"] = True
         config[SERVICE_NAME]["include_created_issues"] = True
@@ -1144,27 +1221,13 @@ class TestForgejoConfigValidation:
         config[SERVICE_NAME]["include_reviewed_issues"] = True
         config[SERVICE_NAME]["include_involved_issues"] = True
         config[SERVICE_NAME]["exclude_pull_requests"] = True
-        config[SERVICE_NAME]["include_repos"] = issue.repository.full_name
+        config[SERVICE_NAME]["include_repos"] = pull_issue.repository.full_name
         assert not make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(
-            issue
+            pull_issue
         ), "pull request should be excluded even when repo is included"
 
-    @pytest.mark.parametrize(
-        "issue",
-        [
-            ASSIGNED_PULL_REQUEST,
-            CREATED_PULL_REQUEST,
-            MENTIONED_PULL_REQUEST,
-            MENTIONED_IN_REVIEW_PULL_REQUEST,
-            USER_REPO_PULL_REQUEST,
-            REVIEW_REQUESTED_PULL_REQUEST,
-            REVIEW_REQUESTED_TEAM_PULL_REQUEST,
-            REVIEWED_PULL_REQUEST,
-            UNRELATED_PULL_REQUEST,
-        ],
-    )
     def test_exclude_repos_overrides_category_includes(
-        self, config, make_service, issue: ForgejoProcessedIssue
+        self, config, make_service, issue_or_pull
     ):
         config[SERVICE_NAME]["include_assigned_issues"] = True
         config[SERVICE_NAME]["include_created_issues"] = True
@@ -1173,27 +1236,14 @@ class TestForgejoConfigValidation:
         config[SERVICE_NAME]["include_review_requested_issues"] = True
         config[SERVICE_NAME]["include_reviewed_issues"] = True
         config[SERVICE_NAME]["include_involved_issues"] = True
-        config[SERVICE_NAME]["exclude_repos"] = issue.repository.full_name
+        config[SERVICE_NAME]["filter_pull_requests"] = True
+        config[SERVICE_NAME]["exclude_repos"] = issue_or_pull.repository.full_name
         assert not make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(
-            issue
+            issue_or_pull
         ), "issue should be excluded when repo is excluded"
 
-    @pytest.mark.parametrize(
-        "issue",
-        [
-            ASSIGNED_PULL_REQUEST,
-            CREATED_PULL_REQUEST,
-            MENTIONED_PULL_REQUEST,
-            MENTIONED_IN_REVIEW_PULL_REQUEST,
-            USER_REPO_PULL_REQUEST,
-            REVIEW_REQUESTED_PULL_REQUEST,
-            REVIEW_REQUESTED_TEAM_PULL_REQUEST,
-            REVIEWED_PULL_REQUEST,
-            UNRELATED_PULL_REQUEST,
-        ],
-    )
     def test_issue_urls_overrides_exclude_repos(
-        self, config, make_service, issue: ForgejoProcessedIssue
+        self, config, make_service, issue_or_pull
     ):
         config[SERVICE_NAME]["include_assigned_issues"] = True
         config[SERVICE_NAME]["include_created_issues"] = True
@@ -1202,10 +1252,10 @@ class TestForgejoConfigValidation:
         config[SERVICE_NAME]["include_review_requested_issues"] = True
         config[SERVICE_NAME]["include_reviewed_issues"] = True
         config[SERVICE_NAME]["include_involved_issues"] = True
-        config[SERVICE_NAME]["exclude_repos"] = issue.repository.full_name
-        config[SERVICE_NAME]["issue_urls"] = issue.api_url
+        config[SERVICE_NAME]["exclude_repos"] = issue_or_pull.repository.full_name
+        config[SERVICE_NAME]["issue_urls"] = issue_or_pull.url
 
-        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue), (
+        assert make_service(**config[SERVICE_NAME]).parsed_config.filter_issue(issue_or_pull), (
             "issue should be included by url even when repo is excluded"
         )
 
