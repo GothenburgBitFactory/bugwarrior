@@ -31,6 +31,21 @@ or described in `Service Features`_ below.
 
 The PAT (Personal Access Token) can be generated for your project by following https://docs.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate
 
+Microsoft Entra authentication
+++++++++++++++++++++++++++++++
+
+Instead of a PAT, install the optional dependency with
+``pip install 'bugwarrior[entra]'`` and omit ``ado.PAT`` from the service
+configuration. Bugwarrior uses Azure Identity's ``DefaultAzureCredential``
+chain, such as credentials from ``az login``, environment credentials, or a
+managed identity. The selected identity must have access to the Azure DevOps
+organization and project. See `Azure Identity authentication
+<https://learn.microsoft.com/en-us/python/api/overview/azure/identity-readme>`_
+for the credential chain and setup details.
+
+When ``ado.PAT`` is configured, including through a secret oracle, it takes
+precedence and Entra credentials are not used.
+
 Service Features
 ----------------
 
