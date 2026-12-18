@@ -288,6 +288,19 @@ class JiraService(Service):
             yield self.get_task_for_record(case.raw)
 
     def to_taskwarrior(self, record: dict[str, Any]) -> JiraTask:
+        udas = JiraUdas(
+            issuetype=self.get_issue_type(record),
+            url=self.get_url(record),
+            id=record["key"],
+            description=record.get("body"),
+            summary=self.get_summary(record),
+            estimate=self.get_estimate(record),
+            fixversion=self.get_fix_version(record),
+            status=self.get_status(record),
+            subtasks=self.get_subtasks(record),
+            parent=self.get_parent(record),
+        )
+        udas._extra_fields = self.get_extra_fields(record)
         return JiraTask(
             project=self.get_project(record),
             priority=self.get_priority(self.get_priority_name(record)),
@@ -295,19 +308,7 @@ class JiraService(Service):
             tags=self.get_tags(record),
             due=self.get_due(record),
             entry=self.get_entry(record),
-            udas=JiraUdas(
-                issuetype=self.get_issue_type(record),
-                url=self.get_url(record),
-                id=record["key"],
-                description=record.get("body"),
-                summary=self.get_summary(record),
-                estimate=self.get_estimate(record),
-                fixversion=self.get_fix_version(record),
-                status=self.get_status(record),
-                subtasks=self.get_subtasks(record),
-                parent=self.get_parent(record),
-                **self.get_extra_fields(record),
-            ),
+            udas=udas,
         )
 
     def get_extra_fields(self, record: dict[str, Any]) -> dict[str, Any]:
