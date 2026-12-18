@@ -242,9 +242,10 @@ class TestJiraIssue:
         # "estimate" is also the name of the field behind the "jiraestimate" UDA.
         with mock.patch("jira.client.JIRA._get_json"):
             service = make_service(extra_fields=["estimate:customfield_10000"])
-        extra = {"annotations": [], "body": "", "sprint_field_names": []}
+        record["annotations"] = []
+        record["body"] = ""
 
-        data = service.get_task_for_record(record, extra).to_task_data()
+        data = service.get_task_for_record(record).to_task_data()
 
         assert data["estimate"] == "foo"
         assert data["jiraestimate"] == ESTIMATION / 60 / 60

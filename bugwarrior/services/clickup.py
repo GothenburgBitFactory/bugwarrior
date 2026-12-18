@@ -113,7 +113,8 @@ class ClickupService(Service):
 
         return ClickupTask(
             project=project,
-            priority=self.get_priority(record.get("priority")),
+            # ClickUp returns the priority as an object, or null when unset.
+            priority=self.get_priority((record.get("priority") or {}).get("priority")),
             due=self.parse_timestamp(record["due_date"]),
             entry=self.parse_timestamp(record["date_created"]),
             udas=ClickupUdas(
