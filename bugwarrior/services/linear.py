@@ -195,7 +195,7 @@ class LinearService(Service):
             priority=self.get_priority(record.get("priority")),
             due=record.get("dueDate"),
             entry=record.get("createdAt"),
-            annotations=[],
+            annotations=self.build_annotations([], record["url"]),
             tags=self.get_tags(record),
             udas=LinearUdas(
                 url=record["url"],
