@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 import responses
 
-from bugwarrior.services.clickup import ClickupClient, ClickupIssue, ClickupService
+from bugwarrior.services.clickup import ClickupClient, ClickupService
 
 from ..base import get_validated_service, validate
 
@@ -176,8 +176,6 @@ class TestClickupService:
 
 class TestClickupIssue:
     def test_to_taskwarrior(self, service, record):
-        issue = service.get_issue_for_record(record)
-
         expected_output = {
             "project": None,
             "priority": "M",
@@ -197,11 +195,11 @@ class TestClickupIssue:
             "clickupspace": record["space"]["id"],
             "clickupname": record["name"],
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
 
         assert actual_output == expected_output
 
-    @pytest.mark.parametrize(("name", "expected"), ClickupIssue.PRIORITY_MAP.items())
+    @pytest.mark.parametrize(("name", "expected"), ClickupService.PRIORITY_MAP.items())
     def test_priority(self, service, record, name, expected):
         # ClickUp returns the priority as an object, or null when unset.
         record["priority"] = {
@@ -211,7 +209,7 @@ class TestClickupIssue:
             "priority": name,
         }
 
-        task = service.get_issue_for_record(record).to_taskwarrior()
+        task = service.to_taskwarrior(record)
 
         # The task stores an empty priority as None.
         assert task.priority == (expected or None)

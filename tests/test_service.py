@@ -8,7 +8,7 @@ import pytest
 
 from bugwarrior import services
 
-from .base import DumbService, make_issue
+from .base import DumbService, make_service
 from .services.base import get_mock_service
 
 LONG_MESSAGE = """\
@@ -40,7 +40,10 @@ def check_architecture(
 
 class TestService:
     def test_architecture(self):
-        check_architecture(services.Service)
+        check_architecture(
+            services.Service,
+            allowed_references={"to_taskwarrior": 2, "get_default_description": 2},
+        )
 
     def test_build_annotations_default(self):
         service = get_mock_service(DumbService)
@@ -91,32 +94,26 @@ class TestService:
         assert latest_documented == services.LATEST_API_VERSION
 
 
-class TestIssue:
-    def test_architecture(self):
-        check_architecture(
-            services.Issue,
-            allowed_references={"to_taskwarrior": 2, "get_default_description": 2},
-        )
-
+class TestDefaultDescription:
     def test_build_default_description_default(self):
-        issue = make_issue()
+        service = make_service()
 
-        description = issue.build_default_description(LONG_MESSAGE)
+        description = service.build_default_description(LONG_MESSAGE)
         assert description == "(bw)Is# - Some message that is over 100 chara"
 
     def test_build_default_description_limited(self):
-        issue = make_issue(general_overrides={"description_length": "20"})
+        service = make_service(general_overrides={"description_length": "20"})
 
-        description = issue.build_default_description(LONG_MESSAGE)
+        description = service.build_default_description(LONG_MESSAGE)
         assert description == "(bw)Is# - Some message that is"
 
     def test_build_default_description_limitless(self):
-        issue = make_issue(general_overrides={"description_length": None})
+        service = make_service(general_overrides={"description_length": None})
 
-        description = issue.build_default_description(LONG_MESSAGE)
+        description = service.build_default_description(LONG_MESSAGE)
         assert description == f"(bw)Is# - {LONG_MESSAGE}"
 
     def test_get_tags_from_labels_normalization(self):
-        issue = make_issue(config_overrides={"import_labels_as_tags": True})
+        service = make_service(config_overrides={"import_labels_as_tags": True})
 
-        assert issue.get_tags_from_labels(["needs work"]) == ["needs_work"]
+        assert service.get_tags_from_labels({}, ["needs work"]) == ["needs_work"]

@@ -10,7 +10,7 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import Date, Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -241,49 +241,8 @@ class GithubTask(Task):
     udas: GithubUdas
 
 
-class GithubIssue(Issue):
-    def to_taskwarrior(self) -> GithubTask:
-        return GithubTask(
-            project=self.extra["project"],
-            priority=self.config.default_priority,
-            annotations=self.extra.get("annotations", []),
-            tags=self.get_tags(),
-            entry=self.record.get("created_at"),
-            end=self.record.get("closed_at"),
-            udas=GithubUdas(
-                url=self.record["html_url"],
-                repo=self.record["repo"],
-                type=self.extra["type"],
-                user=self.record["user"]["login"],
-                title=self.record["title"],
-                body=self.extra["body"],
-                milestone=(self.record["milestone"] or {}).get("title"),
-                number=self.record["number"],
-                createdon=self.record.get("created_at"),
-                updatedat=self.record.get("updated_at"),
-                closedon=self.record.get("closed_at"),
-                namespace=self.extra["namespace"],
-                state=self.record.get("state", ""),
-                draft=self.record.get("draft", 0),
-            ),
-        )
-
-    def get_tags(self) -> list[str]:
-        labels = [label["name"] for label in self.record.get("labels", [])]
-        return self.get_tags_from_labels(labels)
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["title"],
-            url=self.record["html_url"],
-            number=self.record["number"],
-            cls=self.extra["type"],
-        )
-
-
 class GithubService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = GithubIssue
     TASK_SCHEMA = GithubTask
     CONFIG_SCHEMA = GithubConfig
 
@@ -463,11 +422,50 @@ class GithubService(Service):
             projectName = tagParts[1]
             if self.config.project_owner_prefix:
                 projectName = tagParts[0] + "." + projectName
-            extra = {
-                "project": projectName,
-                "type": "pull_request" if "pull_request" in issue else "issue",
-                "annotations": self.annotations(tag, issue),
-                "body": self.body(issue),
-                "namespace": self.config.username,
-            }
-            yield self.get_task_for_record(issue, extra)
+            # Raw GitHub issues have their own "type" and "body" keys.
+            issue["project"] = projectName
+            issue["namespace"] = self.config.username
+            issue["record_type"] = (
+                "pull_request" if "pull_request" in issue else "issue"
+            )
+            issue["annotations"] = self.annotations(tag, issue)
+            issue["truncated_body"] = self.body(issue)
+            yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> GithubTask:
+        return GithubTask(
+            project=record["project"],
+            priority=self.config.default_priority,
+            annotations=record.get("annotations", []),
+            tags=self.get_tags(record),
+            entry=record.get("created_at"),
+            end=record.get("closed_at"),
+            udas=GithubUdas(
+                url=record["html_url"],
+                repo=record["repo"],
+                type=record["record_type"],
+                user=record["user"]["login"],
+                title=record["title"],
+                body=record["truncated_body"],
+                milestone=(record["milestone"] or {}).get("title"),
+                number=record["number"],
+                createdon=record.get("created_at"),
+                updatedat=record.get("updated_at"),
+                closedon=record.get("closed_at"),
+                namespace=record["namespace"],
+                state=record.get("state", ""),
+                draft=record.get("draft", 0),
+            ),
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        labels = [label["name"] for label in record.get("labels", [])]
+        return self.get_tags_from_labels(record, labels)
+
+    def get_default_description(self, record: dict[str, Any]) -> str:
+        return self.build_default_description(
+            title=record["title"],
+            url=record["html_url"],
+            number=record["number"],
+            cls=record["record_type"],
+        )

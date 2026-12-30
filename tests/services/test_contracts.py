@@ -78,19 +78,19 @@ def test_core_service_methods_are_tested(module_name, required):
 
 
 @pytest.mark.parametrize("service_name", SERVICES)
-def test_task_schema_matches_the_issue_class(service_name):
+def test_task_schema_matches_to_taskwarrior(service_name):
     """
-    A service's TASK_SCHEMA must be the Task its ISSUE_CLASS actually returns.
+    A service's TASK_SCHEMA must be the Task its to_taskwarrior actually returns.
 
     Nothing else checks this. TASK_SCHEMA is what tells bugwarrior which UDAs
     to write to the user's taskrc and which fields identify a task, and it is
-    read without going through ISSUE_CLASS. Point it at the Task of another
+    read without calling to_taskwarrior. Point it at the Task of another
     service and you get the wrong UDAs, and tasks stop matching.
     """
     service = get_service(service_name)
-    mapped = typing.get_type_hints(service.ISSUE_CLASS.to_taskwarrior)["return"]
+    mapped = typing.get_type_hints(service.to_taskwarrior)["return"]
 
     assert service.TASK_SCHEMA is mapped, (
         f"{service.__name__}.TASK_SCHEMA is {service.TASK_SCHEMA.__name__}, but "
-        f"{service.ISSUE_CLASS.__name__}.to_taskwarrior returns {mapped.__name__}"
+        f"{service.__name__}.to_taskwarrior returns {mapped.__name__}"
     )

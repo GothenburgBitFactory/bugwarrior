@@ -10,7 +10,7 @@ from pydantic import BeforeValidator, Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
 log = logging.getLogger(__name__)
@@ -130,53 +130,13 @@ class AzureDevopsTask(Task):
     udas: AzureDevopsUdas
 
 
-class AzureDevopsIssue(Issue):
-    # The API returns the priority as an integer.
-    PRIORITY_MAP: dict[int, config.Priority] = {1: "H", 2: "M", 3: "L", 4: "L"}
-
-    def get_priority(self) -> config.Priority:
-        value = self.record["fields"].get(
-            "Microsoft.VSTS.Common.Priority", self.config.default_priority
-        )
-        return self.PRIORITY_MAP.get(value, self.config.default_priority)
-
-    def to_taskwarrior(self) -> AzureDevopsTask:
-        fields = self.record["fields"]
-        return AzureDevopsTask(
-            project=self.extra["project"],
-            priority=self.get_priority(),
-            annotations=self.extra.get("annotations", []),
-            entry=fields.get("System.CreatedDate"),
-            end=fields.get("Microsoft.VSTS.Common.ClosedDate"),
-            udas=AzureDevopsUdas(
-                title=fields["System.Title"],
-                description=format_item(fields.get("System.Description")),
-                id=self.record["id"],
-                url=self.record["_links"]["html"]["href"],
-                type=fields["System.WorkItemType"],
-                state=fields["System.State"],
-                activity=fields.get("System.Activity", ""),
-                priority=fields.get("Microsoft.VSTS.Common.Priority"),
-                remainingwork=fields.get("Microsoft.VSTS.Scheduling.RemainingWork"),
-                parent=self.record.get("ParentTitle"),
-                namespace=self.extra.get("namespace"),
-            ),
-        )
-
-    def get_default_description(self) -> str:
-        return self.build_default_description(
-            title=self.record["fields"]["System.Title"],
-            url=self.record["_links"]["html"]["href"],
-            number=self.record["id"],
-            cls=self.record["fields"]["System.WorkItemType"].lower(),
-        )
-
-
 class AzureDevopsService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = AzureDevopsIssue
     TASK_SCHEMA = AzureDevopsTask
     CONFIG_SCHEMA = AzureDevopsConfig
+
+    # The API returns the priority as an integer.
+    PRIORITY_MAP: dict[int, config.Priority] = {1: "H", 2: "M", 3: "L", 4: "L"}
 
     def __init__(
         self, config: AzureDevopsConfig, main_config: config.MainSectionConfig
@@ -242,9 +202,40 @@ class AzureDevopsService(Service):
             issue = self.client.get_work_item(issue_id)
             parent_title = self.client.get_parent_name(issue)
             issue["ParentTitle"] = parent_title
-            extra = {
-                "project": issue["ParentTitle"],
-                "annotations": self.annotations(issue),
-                "namespace": f"{self.config.organization}\\{self.config.project}",
-            }
-            yield self.get_task_for_record(issue, extra)
+            issue["project"] = issue["ParentTitle"]
+            issue["namespace"] = f"{self.config.organization}\\{self.config.project}"
+            issue["annotations"] = self.annotations(issue)
+            yield self.get_task_for_record(issue)
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> AzureDevopsTask:
+        fields = record["fields"]
+        return AzureDevopsTask(
+            project=record["project"],
+            priority=self.get_priority(
+                record["fields"].get("Microsoft.VSTS.Common.Priority")
+            ),
+            annotations=record.get("annotations", []),
+            entry=fields.get("System.CreatedDate"),
+            end=fields.get("Microsoft.VSTS.Common.ClosedDate"),
+            udas=AzureDevopsUdas(
+                title=fields["System.Title"],
+                description=format_item(fields.get("System.Description")),
+                id=record["id"],
+                url=record["_links"]["html"]["href"],
+                type=fields["System.WorkItemType"],
+                state=fields["System.State"],
+                activity=fields.get("System.Activity", ""),
+                priority=fields.get("Microsoft.VSTS.Common.Priority"),
+                remainingwork=fields.get("Microsoft.VSTS.Scheduling.RemainingWork"),
+                parent=record.get("ParentTitle"),
+                namespace=record["namespace"],
+            ),
+        )
+
+    def get_default_description(self, record: dict[str, Any]) -> str:
+        return self.build_default_description(
+            title=record["fields"]["System.Title"],
+            url=record["_links"]["html"]["href"],
+            number=record["id"],
+            cls=record["fields"]["System.WorkItemType"].lower(),
+        )

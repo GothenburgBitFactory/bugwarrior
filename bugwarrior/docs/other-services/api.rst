@@ -31,24 +31,25 @@ v2.0
 
 - Added the ``bugwarrior.task`` module, holding the ``Task`` and ``Udas`` models
   a service maps its records onto.
-- Changed ``Issue.to_taskwarrior()`` to return a ``Task`` rather than a
-  dictionary.
-- Removed ``Issue.UDAS`` and ``Issue.UNIQUE_KEY``. A service now declares each
-  UDA as a field of a ``Udas`` subclass, whose ``UNIQUE_KEY`` names the UDA
-  fields identifying a task. The UDA type is derived from the field's
-  annotation and its label from the field's title.
+- A service declares each UDA as a field of a ``Udas`` subclass. The UDA type
+  is derived from the field's annotation and its label from the field's title.
+  ``Udas.UNIQUE_KEY`` names the UDA fields identifying a task.
+- A date field accepts the service's raw string and parses it, adding UTC when
+  the string carries no timezone.
 - Added ``Service.TASK_SCHEMA``, naming the ``Task`` subclass a service maps to.
-- Added ``Service.get_task_for_record(record, extra)``, which maps a record to a
+- Added ``Service.get_task_for_record(record)``, which maps a record to a
   ``Task`` and applies the user's templates. ``Service.issues()`` now yields
   those tasks rather than ``Issue`` objects.
 - Removed the type parameter from ``Service``. Subclasses declare
   ``class MyService(Service)`` rather than ``class MyService(Service[MyIssue])``.
-- Removed ``Issue.parse_date(date)``. A date field accepts the service's raw
-  string and parses it, adding UTC when the string carries no timezone.
 - Removed ``Service.get_keyring_service(config)``. Service configurations should
   define ``KEYRING_SERVICE`` instead.
 - Added ``ServiceConfig.KEYRING_SERVICE`` as a format string for generating the
   keyring service identifier from service configuration fields.
-- Added ``Issue.render_tags_from_labels(labels)`` for rendering taskwarrior tags
-  from service labels with ``label_template``.
+- Added ``Service.render_tags_from_labels(record, labels)`` for rendering
+  taskwarrior tags from service labels with ``label_template``.
+- Removed the ``Issue`` class, ``Service.ISSUE_CLASS`` and
+  ``Service.get_issue_for_record``. A service now maps each record itself in
+  ``Service.to_taskwarrior(record)``, which returns a ``Task``. The helpers of
+  ``Issue`` moved to ``Service``.
 - Remove ``MainSectionConfig.interactive``. All invocations are now interactive.

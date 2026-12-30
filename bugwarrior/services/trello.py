@@ -14,7 +14,7 @@ from pydantic import Field
 import requests
 
 from bugwarrior import config
-from bugwarrior.services import Client, Issue, Service
+from bugwarrior.services import Client, Service
 from bugwarrior.task import Numeric, String, Task, Udas
 
 
@@ -52,45 +52,8 @@ class TrelloTask(Task):
     udas: TrelloUdas
 
 
-class TrelloIssue(Issue):
-    def get_default_description(self) -> str:
-        """Return the old-style verbose description from bugwarrior."""
-        return self.build_default_description(
-            title=self.record["name"],
-            url=self.record["shortUrl"],
-            number=self.record["idShort"],
-            cls="task",
-        )
-
-    def get_tags(self) -> list[str]:
-        return self.get_tags_from_labels(
-            [label["name"] for label in self.record["labels"]]
-        )
-
-    def to_taskwarrior(self) -> TrelloTask:
-        return TrelloTask(
-            project=self.extra["boardname"],
-            due=self.record["due"],
-            priority=self.config.default_priority,
-            tags=self.get_tags(),
-            annotations=self.extra.get("annotations", []),
-            udas=TrelloUdas(
-                card=self.record["name"],
-                cardid=self.record["id"],
-                cardidshort=self.record["idShort"],
-                description=self.record["desc"],
-                board=self.extra["boardname"],
-                list=self.extra["listname"],
-                shortlink=self.record["shortLink"],
-                shorturl=self.record["shortUrl"],
-                url=self.record["url"],
-            ),
-        )
-
-
 class TrelloService(Service):
     API_VERSION = 2.0
-    ISSUE_CLASS = TrelloIssue
     TASK_SCHEMA = TrelloTask
     CONFIG_SCHEMA = TrelloConfig
 
@@ -101,12 +64,10 @@ class TrelloService(Service):
         for board in self.get_boards():
             for lst in self.get_lists(board["id"]):
                 for card in self.get_cards(lst["id"]):
-                    extra = {
-                        "boardname": board["name"],
-                        "listname": lst["name"],
-                        "annotations": self.annotations(card),
-                    }
-                    yield self.get_task_for_record(card, extra)
+                    card["boardname"] = board["name"]
+                    card["listname"] = lst["name"]
+                    card["annotations"] = self.annotations(card)
+                    yield self.get_task_for_record(card)
 
     def annotations(self, card_json: dict[str, Any]) -> list[str]:
         """A wrapper around get_comments that build the taskwarrior
@@ -187,3 +148,37 @@ class TrelloService(Service):
         params["token"] = self.get_secret("token")
         url = "https://api.trello.com" + url
         return Client.json_response(requests.get(url, params=params))
+
+    def get_default_description(self, record: dict[str, Any]) -> str:
+        """Return the old-style verbose description from bugwarrior."""
+        return self.build_default_description(
+            title=record["name"],
+            url=record["shortUrl"],
+            number=record["idShort"],
+            cls="task",
+        )
+
+    def get_tags(self, record: dict[str, Any]) -> list[str]:
+        return self.get_tags_from_labels(
+            record, [label["name"] for label in record["labels"]]
+        )
+
+    def to_taskwarrior(self, record: dict[str, Any]) -> TrelloTask:
+        return TrelloTask(
+            project=record["boardname"],
+            due=record["due"],
+            priority=self.config.default_priority,
+            tags=self.get_tags(record),
+            annotations=record.get("annotations", []),
+            udas=TrelloUdas(
+                card=record["name"],
+                cardid=record["id"],
+                cardidshort=record["idShort"],
+                description=record["desc"],
+                board=record["boardname"],
+                list=record["listname"],
+                shortlink=record["shortLink"],
+                shorturl=record["shortUrl"],
+                url=record["url"],
+            ),
+        )

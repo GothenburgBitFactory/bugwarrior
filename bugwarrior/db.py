@@ -68,7 +68,7 @@ def find_taskwarrior_uuid(
             ['serviceBproject', 'serviceBnumber'],
         ]
 
-    * `issue`: An instance of a subclass of `bugwarrior.services.Issue`.
+    * `issue`: The Taskwarrior data of a task, as a dictionary.
 
     :returns:
     * A single string UUID.

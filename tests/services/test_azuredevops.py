@@ -3,11 +3,7 @@ from unittest import mock
 
 import pytest
 
-from bugwarrior.services.azuredevops import (
-    AzureDevopsIssue,
-    AzureDevopsService,
-    striphtml,
-)
+from bugwarrior.services.azuredevops import AzureDevopsService, striphtml
 
 from ..base import validate
 from .base import get_mock_service
@@ -176,13 +172,9 @@ class TestAzureDevopsService:
         return make_service()
 
     def test_to_taskwarrior(self, service, record):
-        issue = service.get_issue_for_record(record)
-        extra = {
-            "project": None,
-            "annotations": [],
-            "namespace": "test_organization\\test_project",
-        }
-        issue.extra.update(extra)
+        record["project"] = None
+        record["annotations"] = []
+        record["namespace"] = "test_organization\\test_project"
 
         expected = {
             "adotitle": record["fields"]["System.Title"],
@@ -202,18 +194,18 @@ class TestAzureDevopsService:
             "adoremainingwork": None,
             "adoparent": None,
         }
-        actual_output = issue.to_taskwarrior().to_task_data()
+        actual_output = service.to_taskwarrior(record).to_task_data()
         assert actual_output == expected
 
     @pytest.mark.parametrize(
-        ("priority", "expected"), AzureDevopsIssue.PRIORITY_MAP.items()
+        ("priority", "expected"), AzureDevopsService.PRIORITY_MAP.items()
     )
     def test_priority(self, service, record, priority, expected):
         # The API returns the priority as an integer.
         record["fields"]["Microsoft.VSTS.Common.Priority"] = priority
-        issue = service.get_issue_for_record(record)
+        value = record["fields"]["Microsoft.VSTS.Common.Priority"]
 
-        assert issue.get_priority() == expected
+        assert service.get_priority(value) == expected
 
     def test_issues(self, service):
         expected = {
